@@ -1,5 +1,6 @@
+import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import ROUND_DOWN, Decimal
 from uuid import UUID
 
@@ -50,12 +51,13 @@ ADDRESS_COMMANDS = {
 class LocalPlan:
     plan: Plan
     draft: dict[str, str] | None = None
+    choices: list[tuple[str, str]] = field(default_factory=list)
 
 
 async def address_plan(
     db: AsyncSession, user_id: UUID, message: str, previous: dict[str, str] | None
 ) -> LocalPlan | None:
-    command = message.casefold().strip(" .!?")
+    command = message.casefold().strip(" .?!,;:")
     operation = ADDRESS_COMMANDS.get(command)
     if operation is None and previous is None:
         return None
@@ -97,6 +99,7 @@ async def address_plan(
                     question="Which saved address label should I use?",
                 ),
                 state,
+                choices=[(address.label, address.label) for address in addresses],
             )
         state["id"] = str(selected)
     if action == "remove":
@@ -112,10 +115,10 @@ async def address_plan(
             Plan(steps=[Checkout(tool="checkout", address_id=UUID(state["id"]))])
         )
     fields = ADDRESS_FIELDS if action == "add" else ADDRESS_FIELDS[1:]
-    for field in fields:
-        if field not in state:
+    for key in fields:
+        if key not in state:
             return LocalPlan(
-                Plan(question=ADDRESS_QUESTIONS[field]), state | {"asked": field}
+                Plan(question=ADDRESS_QUESTIONS[key]), state | {"asked": key}
             )
     values = {field: state[field] for field in fields}
     if action == "add":
@@ -147,19 +150,21 @@ async def shopping_plan(
     message: str,
     previous: dict[str, str] | None,
 ) -> LocalPlan | None:
-    normalized = message.casefold().strip(" .?!")
+    normalized = message.casefold().strip(" .?!,;:")
     if previous and previous["operation"] == "select_cart":
         if normalized in {"cancel", "start over"}:
             return LocalPlan(Plan(question="Cart selection cancelled."))
         choice = re.fullmatch(r"(?:(?:pick|choose|option|number) )?(\d)", normalized)
         candidates = previous["ids"].split(",")
-        if choice and 1 <= int(choice[1]) <= len(candidates):
+        aliases = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
+        number = int(choice[1]) if choice else aliases.get(normalized, 0)
+        if 1 <= number <= len(candidates):
             return LocalPlan(
                 Plan(
                     steps=[
                         Cart(
                             tool="cart",
-                            product_id=UUID(candidates[int(choice[1]) - 1]),
+                            product_id=UUID(candidates[number - 1]),
                             quantity=int(previous["quantity"]),
                             operation="add",
                             max_package_price=Decimal(previous["max_price"]),
@@ -168,7 +173,9 @@ async def shopping_plan(
                 )
             )
         return LocalPlan(
-            Plan(question="Choose a listed product number or say “cancel”."), previous
+            Plan(question="Choose a listed product number or say “cancel”."),
+            previous,
+            choices=json.loads(previous.get("choices", "[]")),
         )
 
     if previous and previous["operation"] == "cart_budget":
@@ -178,6 +185,7 @@ async def shopping_plan(
             return LocalPlan(
                 Plan(question="Say “total” or “per package”, or say “cancel”."),
                 previous,
+                choices=[("Total", "total"), ("Per package", "per package")],
             )
         return await shopping_options(
             db,
@@ -253,6 +261,7 @@ async def shopping_plan(
                 "search": purchase[2].strip(),
                 "budget": str(budget),
             },
+            choices=[("Total", "total"), ("Per package", "per package")],
         )
     return await shopping_options(
         db, purchase[2].strip(), quantity, budget, per_package=True
@@ -284,6 +293,9 @@ async def shopping_options(
         f"{index}. {p.brand[:40]} {p.name[:96]}, {p.package[:45]} · ₹{p.price} each · ₹{p.price * quantity} total"
         for index, p in enumerate(products, start=1)
     )
+    buttons = [
+        (f"{p.name} · {p.package}", str(index)) for index, p in enumerate(products, 1)
+    ]
     return LocalPlan(
         Plan(question=f"{choices}\nWhich product number should I add?"),
         {
@@ -291,5 +303,7 @@ async def shopping_options(
             "quantity": str(quantity),
             "max_price": str(cap),
             "ids": ",".join(str(p.id) for p in products),
+            "choices": json.dumps(buttons),
         },
+        choices=buttons,
     )

@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.assistant.runner import open_conversation, owned_conversation, run_turn
 from app.core.dependencies import get_current_user, get_db
 from app.core.security import SESSION_COOKIE
-from app.db.base import AsyncSessionFactory
+from app.db.base import AsyncSessionFactory, utc_now
 from app.db.models.enums import ChatMode
-from app.db.models.session import ChatSession
+from app.db.models.session import AgentApproval, ChatSession
 from app.db.models.user import User
 
 router = APIRouter(prefix="/chat", tags=["Assistant"])
@@ -65,7 +65,11 @@ async def text_chat_endpoint(
             )
             event = turn.event()
         except HTTPException as exc:
-            event = {"type": "response", "text": str(exc.detail)}
+            event = {
+                "type": "error",
+                "status": exc.status_code,
+                "text": str(exc.detail),
+            }
         except TimeoutError:
             event = {
                 "type": "response",
@@ -92,7 +96,32 @@ async def chat_history_endpoint(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     chat = await owned_conversation(db, user.id, session_id)
-    messages = chat.history[-limit:]
+    pending = await db.scalar(
+        select(AgentApproval.id)
+        .where(
+            AgentApproval.conversation_id == chat.id,
+            AgentApproval.mode_version == user.mode_version,
+            AgentApproval.expires_at > utc_now(),
+            AgentApproval.outcome.is_(None),
+        )
+        .order_by(AgentApproval.created_at.desc())
+        .limit(1)
+    )
+    messages = [
+        {
+            "role": entry["role"],
+            "content": entry["content"],
+            "records": entry.get("records", []),
+            "choices": entry.get("choices", [])
+            if index == len(chat.history[-limit:]) - 1
+            and entry.get("mode_version") == user.mode_version
+            else [],
+            "confirmation_id": str(pending)
+            if pending and entry.get("confirmation_id") == str(pending)
+            else None,
+        }
+        for index, entry in enumerate(chat.history[-limit:])
+    ]
     return {"session_id": str(chat.id), "messages": messages, "count": len(messages)}
 
 
@@ -106,7 +135,18 @@ async def conversations(user: User = Depends(get_current_user)) -> list[dict[str
             .limit(30)
         )
         return [
-            {"id": str(chat.id), "updated_at": chat.updated_at.isoformat()}
+            {
+                "id": str(chat.id),
+                "updated_at": chat.updated_at.isoformat(),
+                "title": next(
+                    (
+                        entry["content"][:65]
+                        for entry in chat.history
+                        if entry["role"] == "user" and not entry.get("private")
+                    ),
+                    "Grocery conversation",
+                ),
+            }
             for chat in chats
         ]
 

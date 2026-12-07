@@ -153,21 +153,21 @@ export const Checkout: React.FC = () => {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-400">Loading checkout...</div>;
+    return <div className="p-8 text-center text-muted">Loading checkout...</div>;
   }
 
   return (
     <div className="max-w-xl mx-auto py-8 px-4 space-y-6 text-left">
       <div>
-        <h1 className="text-3xl font-semibold text-gray-800 dark:text-gray-200">Checkout</h1>
-        <p className="text-sm text-gray-500">
+        <h1 className="text-3xl font-semibold text-heading">Checkout</h1>
+        <p className="text-sm text-muted">
           Select or enter a delivery address to complete your order
         </p>
       </div>
 
       {review === null && (
-        <form onSubmit={handleSubmit} className="glass-card p-6 space-y-6">
-          <h3 className="font-bold text-lg text-gray-800 dark:text-gray-200 flex items-center gap-2 border-b pb-3 dark:border-gray-900">
+        <form onSubmit={handleSubmit} className="surface-card p-6 space-y-6">
+          <h3 className="font-bold text-lg text-heading flex items-center gap-2 border-b pb-3 dark:border-gray-900">
             <ShieldCheck className="text-accent" />
             <span>Delivery Details</span>
           </h3>
@@ -175,23 +175,29 @@ export const Checkout: React.FC = () => {
           {/* Saved Addresses Section */}
           {savedAddresses.length > 0 && (
             <div className="space-y-3">
-              <label className="text-xs font-bold text-gray-500 uppercase">
-                Select Delivery Address
-              </label>
-              <div className="grid grid-cols-1 gap-3">
+              <p className="text-sm font-semibold text-muted" id="delivery-address-heading">
+                Select a delivery address
+              </p>
+              <div
+                className="grid grid-cols-1 gap-3"
+                role="group"
+                aria-labelledby="delivery-address-heading"
+              >
                 {savedAddresses.map((addr) => {
                   const isSelected = !useNewAddress && selectedAddressId === addr.id;
                   return (
-                    <div
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
                       key={addr.id}
                       onClick={() => {
                         setUseNewAddress(false);
                         setSelectedAddressId(addr.id);
                       }}
-                      className={`p-4 border rounded-xl cursor-pointer transition flex items-start gap-3 bg-white dark:bg-gray-950 ${
+                      className={`p-4 border rounded-xl cursor-pointer text-left transition flex items-start gap-3 bg-surface ${
                         isSelected
                           ? 'border-accent ring-1 ring-accent'
-                          : 'border-gray-200 dark:border-gray-800 hover:bg-gray-50/50 dark:hover:bg-gray-900/20'
+                          : 'border-border hover:bg-gray-50/50 dark:hover:bg-gray-900/20'
                       }`}
                     >
                       <div className="mt-0.5 text-accent">
@@ -202,20 +208,20 @@ export const Checkout: React.FC = () => {
                         )}
                       </div>
                       <div className="flex-1 text-xs">
-                        <p className="font-bold text-gray-800 dark:text-gray-200 uppercase tracking-wide text-[9px] mb-1">
+                        <p className="font-bold text-heading uppercase tracking-wide text-[9px] mb-1">
                           {addr.label} {addr.is_default === true ? '(Default)' : ''}
                         </p>
-                        <p className="font-medium text-gray-800 dark:text-gray-300">
+                        <p className="font-medium text-heading">
                           {addr.line1}{' '}
                           {typeof addr.line2 === 'string' && addr.line2.trim().length > 0
                             ? `, ${addr.line2}`
                             : ''}
                         </p>
-                        <p className="text-gray-400 mt-0.5">
+                        <p className="text-muted mt-0.5">
                           {addr.city}, {addr.state} - {addr.postal_code}, {addr.country}
                         </p>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -224,7 +230,7 @@ export const Checkout: React.FC = () => {
                 type="button"
                 onClick={() => setUseNewAddress(true)}
                 className={`flex items-center gap-1.5 text-xs font-bold transition mt-2 ${
-                  useNewAddress ? 'text-accent' : 'text-gray-500 hover:text-accent'
+                  useNewAddress ? 'text-accent' : 'text-muted hover:text-accent'
                 }`}
               >
                 <PlusCircle size={16} />
@@ -250,7 +256,7 @@ export const Checkout: React.FC = () => {
                         }
                       }
                     }}
-                    className="text-xs font-bold text-gray-400 hover:text-gray-600"
+                    className="text-xs font-bold text-muted hover:text-gray-600"
                   >
                     Cancel
                   </button>
@@ -260,97 +266,131 @@ export const Checkout: React.FC = () => {
               {/* Address Label */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-gray-500 uppercase">
+                  <label
+                    htmlFor="checkout-field-1"
+                    className="text-[10px] font-bold text-muted uppercase"
+                  >
                     Address Label
                   </label>
                   <input
+                    id="checkout-field-1"
                     type="text"
                     required
                     value={newAddress.label}
                     onChange={(e) => setNewAddress((a) => ({ ...a, label: e.target.value }))}
                     placeholder="Home, Office, Work"
-                    className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-950 rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
+                    className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-gray-500 uppercase">Country</label>
+                  <label
+                    htmlFor="checkout-field-2"
+                    className="text-[10px] font-bold text-muted uppercase"
+                  >
+                    Country
+                  </label>
                   <input
+                    id="checkout-field-2"
                     type="text"
                     required
                     value={newAddress.country}
                     onChange={(e) => setNewAddress((a) => ({ ...a, country: e.target.value }))}
                     placeholder="Ireland"
-                    className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-950 rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
+                    className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
                   />
                 </div>
               </div>
 
               {/* Line 1 */}
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-gray-500 uppercase">
+                <label
+                  htmlFor="checkout-field-3"
+                  className="text-[10px] font-bold text-muted uppercase"
+                >
                   Street Address
                 </label>
                 <input
+                  id="checkout-field-3"
                   type="text"
                   required
                   value={newAddress.line1}
                   onChange={(e) => setNewAddress((a) => ({ ...a, line1: e.target.value }))}
                   placeholder="123 Main Street"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-950 rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
                 />
               </div>
 
               {/* Line 2 */}
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-gray-500 uppercase">
+                <label
+                  htmlFor="checkout-field-4"
+                  className="text-[10px] font-bold text-muted uppercase"
+                >
                   Apt, Suite, Unit (Optional)
                 </label>
                 <input
+                  id="checkout-field-4"
                   type="text"
                   value={newAddress.line2}
                   onChange={(e) => setNewAddress((a) => ({ ...a, line2: e.target.value }))}
                   placeholder="Apt 4B"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-950 rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
                 />
               </div>
 
               {/* City & State & Postal Code */}
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-gray-500 uppercase">City</label>
+                  <label
+                    htmlFor="checkout-field-5"
+                    className="text-[10px] font-bold text-muted uppercase"
+                  >
+                    City
+                  </label>
                   <input
+                    id="checkout-field-5"
                     type="text"
                     required
                     value={newAddress.city}
                     onChange={(e) => setNewAddress((a) => ({ ...a, city: e.target.value }))}
                     placeholder="Pune"
-                    className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-950 rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
+                    className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-gray-500 uppercase">State</label>
+                  <label
+                    htmlFor="checkout-field-6"
+                    className="text-[10px] font-bold text-muted uppercase"
+                  >
+                    State
+                  </label>
                   <input
+                    id="checkout-field-6"
                     type="text"
                     required
                     value={newAddress.state}
                     onChange={(e) => setNewAddress((a) => ({ ...a, state: e.target.value }))}
                     placeholder="Maharashtra"
-                    className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-950 rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
+                    className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-gray-500 uppercase">
+                  <label
+                    htmlFor="checkout-field-7"
+                    className="text-[10px] font-bold text-muted uppercase"
+                  >
                     Postal Code
                   </label>
                   <input
+                    id="checkout-field-7"
                     type="text"
                     required
                     value={newAddress.postal_code}
                     onChange={(e) => setNewAddress((a) => ({ ...a, postal_code: e.target.value }))}
                     placeholder="411001"
-                    className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-950 rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
+                    className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-xl focus:outline-none focus:ring-1 focus:ring-accent text-xs"
                   />
                 </div>
               </div>
@@ -361,7 +401,7 @@ export const Checkout: React.FC = () => {
             <button
               type="submit"
               disabled={placing}
-              className="w-full py-3 bg-accent hover:bg-accent-hover text-white rounded-xl font-bold transition flex justify-center items-center gap-2 shadow-lg"
+              className="w-full py-3 bg-accent hover:bg-accent-hover text-on-accent rounded-xl font-bold transition flex justify-center items-center gap-2 shadow-lg"
             >
               {placing ? 'Preparing order…' : 'Review order'}
             </button>
@@ -369,7 +409,7 @@ export const Checkout: React.FC = () => {
         </form>
       )}
       {review !== null && (
-        <section className="glass-card p-6 space-y-4" aria-label="Review order">
+        <section className="surface-card p-6 space-y-4" aria-label="Review order">
           <h2 className="text-lg font-semibold">Review your order</h2>
           <ul>
             {review.quote.lines.map((line) => (

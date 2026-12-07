@@ -86,7 +86,7 @@ export const FulfillmentQueue: React.FC = () => {
       case 'delivered':
         return 'bg-green-100 text-green-600 dark:bg-green-950/40 dark:text-green-400';
       default:
-        return 'bg-gray-100 text-gray-600 dark:bg-gray-950/40 dark:text-gray-400';
+        return 'bg-gray-100 text-gray-600 dark:bg-gray-950/40 dark:text-muted';
     }
   };
 
@@ -120,7 +120,7 @@ export const FulfillmentQueue: React.FC = () => {
       sortable: true,
       render: (val) => (
         <span className="flex items-center gap-1 text-xs">
-          <Clock size={12} className="text-gray-400" />
+          <Clock size={12} className="text-muted" />
           {new Date(String(val)).toLocaleString()}
         </span>
       ),
@@ -158,7 +158,7 @@ export const FulfillmentQueue: React.FC = () => {
           }}
           className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
             selectedOrderId === item.id
-              ? 'bg-accent text-white'
+              ? 'bg-accent text-on-accent'
               : 'bg-accent-bg hover:bg-accent-bg text-accent dark:bg-accent-bg dark:hover:bg-accent-bg dark:text-accent'
           }`}
         >
@@ -170,7 +170,7 @@ export const FulfillmentQueue: React.FC = () => {
   ];
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-400">Loading fulfillment queue...</div>;
+    return <div className="p-8 text-center text-muted">Loading fulfillment queue...</div>;
   }
 
   const selectedOrder = orders.find((o) => o.id === selectedOrderId);
@@ -180,10 +180,8 @@ export const FulfillmentQueue: React.FC = () => {
     <div className="w-full min-h-screen bg-gray-50/50 dark:bg-gray-950 text-left">
       <div className="max-w-6xl mx-auto py-8 px-4 space-y-6">
         <div>
-          <h1 className="text-3xl font-semibold text-gray-800 dark:text-gray-200">
-            Fulfillment Queue
-          </h1>
-          <p className="text-sm text-gray-500">
+          <h1 className="text-3xl font-semibold text-heading">Fulfillment Queue</h1>
+          <p className="text-sm text-muted">
             Manage orders, update packing statuses, and coordinate deliveries
           </p>
         </div>
@@ -200,17 +198,17 @@ export const FulfillmentQueue: React.FC = () => {
             <button
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page === 1}
-              className="px-4 py-2 text-xs font-bold rounded-lg border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 disabled:opacity-40 transition"
+              className="px-4 py-2 text-xs font-bold rounded-lg border border-border hover:bg-gray-50 dark:hover:bg-gray-900 disabled:opacity-40 transition"
             >
               Previous
             </button>
-            <span className="text-xs text-gray-500 font-semibold">
+            <span className="text-xs text-muted font-semibold">
               Page {page} of {totalPages}
             </span>
             <button
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page === totalPages}
-              className="px-4 py-2 text-xs font-bold rounded-lg border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 disabled:opacity-40 transition"
+              className="px-4 py-2 text-xs font-bold rounded-lg border border-border hover:bg-gray-50 dark:hover:bg-gray-900 disabled:opacity-40 transition"
             >
               Next
             </button>
@@ -219,16 +217,16 @@ export const FulfillmentQueue: React.FC = () => {
 
         {/* Selected Order Breakdown */}
         {selectedOrder !== undefined && (
-          <div className="border border-accent-border dark:border-accent-border rounded-2xl p-6 bg-white dark:bg-gray-900 shadow-md space-y-6">
-            <div className="flex flex-wrap justify-between items-center gap-4 border-b border-gray-100 dark:border-gray-800 pb-4">
+          <div className="border border-accent-border dark:border-accent-border rounded-2xl p-6 bg-surface shadow-md space-y-6">
+            <div className="flex flex-wrap justify-between items-center gap-4 border-b border-border pb-4">
               <div>
-                <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
+                <h3 className="text-lg font-semibold text-heading">
                   Fulfill Order{' '}
                   <span className="font-mono text-accent dark:text-accent">
                     #{selectedOrder.id.slice(0, 8)}
                   </span>
                 </h3>
-                <p className="text-xs text-gray-400 font-semibold flex items-center gap-1.5 mt-1">
+                <p className="text-xs text-muted font-semibold flex items-center gap-1.5 mt-1">
                   <Clock size={12} />
                   Received on: {new Date(selectedOrder.created_at).toLocaleString()}
                 </p>
@@ -240,7 +238,7 @@ export const FulfillmentQueue: React.FC = () => {
                   onClick={() => {
                     void handleUpdateStatus(selectedOrder.id, selectedOrder.status);
                   }}
-                  className="flex items-center gap-2 px-5 py-2.5 bg-accent hover:bg-accent-hover text-white rounded-xl text-xs font-bold transition shadow-md shadow-glass"
+                  className="flex items-center gap-2 px-5 py-2.5 bg-accent hover:bg-accent-hover text-on-accent rounded-xl text-xs font-bold transition shadow-sm"
                 >
                   <CheckCircle2 size={16} />
                   <span>{getStatusButtonText(selectedOrder.status)}</span>
@@ -255,24 +253,24 @@ export const FulfillmentQueue: React.FC = () => {
             </div>
 
             {/* Status Change Timestamps Timeline */}
-            <div className="p-4 border border-gray-100 dark:border-gray-800 rounded-xl bg-gray-50/50 dark:bg-gray-900/20 space-y-3">
-              <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+            <div className="p-4 border border-border rounded-xl bg-gray-50/50 dark:bg-gray-900/20 space-y-3">
+              <h4 className="text-[10px] font-bold text-muted uppercase tracking-widest">
                 Delivery Status Log
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
                 <div>
-                  <span className="text-gray-400 block font-semibold uppercase text-[9px]">
+                  <span className="text-muted block font-semibold uppercase text-[9px]">
                     1. Placed At
                   </span>
-                  <span className="font-bold text-gray-800 dark:text-gray-200">
+                  <span className="font-bold text-heading">
                     {new Date(selectedOrder.created_at).toLocaleString()}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block font-semibold uppercase text-[9px]">
+                  <span className="text-muted block font-semibold uppercase text-[9px]">
                     2. Packed At
                   </span>
-                  <span className="font-bold text-gray-800 dark:text-gray-200">
+                  <span className="font-bold text-heading">
                     {typeof selectedOrder.packed_at === 'string' &&
                     selectedOrder.packed_at.length > 0
                       ? new Date(selectedOrder.packed_at).toLocaleString()
@@ -280,10 +278,10 @@ export const FulfillmentQueue: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block font-semibold uppercase text-[9px]">
+                  <span className="text-muted block font-semibold uppercase text-[9px]">
                     3. Shipped At
                   </span>
-                  <span className="font-bold text-gray-800 dark:text-gray-200">
+                  <span className="font-bold text-heading">
                     {typeof selectedOrder.out_for_delivery_at === 'string' &&
                     selectedOrder.out_for_delivery_at.length > 0
                       ? new Date(selectedOrder.out_for_delivery_at).toLocaleString()
@@ -291,10 +289,10 @@ export const FulfillmentQueue: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-400 block font-semibold uppercase text-[9px]">
+                  <span className="text-muted block font-semibold uppercase text-[9px]">
                     4. Delivered At
                   </span>
-                  <span className="font-bold text-gray-800 dark:text-gray-200">
+                  <span className="font-bold text-heading">
                     {typeof selectedOrder.delivered_at === 'string' &&
                     selectedOrder.delivered_at.length > 0
                       ? new Date(selectedOrder.delivered_at).toLocaleString()
@@ -306,8 +304,8 @@ export const FulfillmentQueue: React.FC = () => {
 
             {/* Customer Details & Address */}
             {selectedDetails !== null && selectedDetails.delivery_address !== null && (
-              <div className="p-4 border border-gray-100 dark:border-gray-800 rounded-xl bg-gray-50/50 dark:bg-gray-900/20 space-y-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 uppercase">
+              <div className="p-4 border border-border rounded-xl bg-gray-50/50 dark:bg-gray-900/20 space-y-2">
+                <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted uppercase">
                   <MapPin size={12} />
                   <span>
                     Ship To:{' '}
@@ -317,14 +315,14 @@ export const FulfillmentQueue: React.FC = () => {
                       : 'Home'}
                   </span>
                 </div>
-                <p className="text-xs text-gray-800 dark:text-gray-300 font-medium">
+                <p className="text-xs text-heading font-medium">
                   {String(selectedDetails.delivery_address.line1 ?? '')}
                   {typeof selectedDetails.delivery_address.line2 === 'string' &&
                   selectedDetails.delivery_address.line2.trim().length > 0
                     ? `, ${selectedDetails.delivery_address.line2}`
                     : ''}
                 </p>
-                <p className="text-[10px] text-gray-400">
+                <p className="text-[10px] text-muted">
                   {String(selectedDetails.delivery_address.city ?? '')},{' '}
                   {String(selectedDetails.delivery_address.state ?? '')} -{' '}
                   {String(selectedDetails.delivery_address.postal_code ?? '')},{' '}
@@ -335,13 +333,13 @@ export const FulfillmentQueue: React.FC = () => {
 
             {/* Items List */}
             <div className="space-y-3">
-              <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+              <h4 className="text-[10px] font-bold text-muted uppercase tracking-widest">
                 Items to Pack
               </h4>
               {!selectedDetails ? (
-                <div className="text-xs text-gray-400 text-center py-4">Loading items...</div>
+                <div className="text-xs text-muted text-center py-4">Loading items...</div>
               ) : (
-                <div className="divide-y divide-gray-100 dark:divide-gray-800 border border-gray-100 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-950/40 overflow-hidden">
+                <div className="divide-y divide-gray-100 dark:divide-gray-800 border border-border rounded-xl bg-surface overflow-hidden">
                   {selectedDetails.items.map((item) => (
                     <div
                       key={item.id}
@@ -361,13 +359,13 @@ export const FulfillmentQueue: React.FC = () => {
                           </div>
                         )}
                         <div>
-                          <p className="font-bold text-gray-800 dark:text-gray-200">
+                          <p className="font-bold text-heading">
                             {typeof item.product?.name === 'string' &&
                             item.product.name.trim().length > 0
                               ? item.product.name
                               : 'Unknown Product'}
                           </p>
-                          <p className="text-[10px] text-gray-500 font-semibold">
+                          <p className="text-[10px] text-muted font-semibold">
                             ₹{item.price_at_purchase.toFixed(2)} each
                           </p>
                         </div>
@@ -376,7 +374,7 @@ export const FulfillmentQueue: React.FC = () => {
                         <p className="font-bold text-accent dark:text-accent">
                           Qty: {item.quantity}
                         </p>
-                        <p className="text-[10px] text-gray-400">
+                        <p className="text-[10px] text-muted">
                           Subtotal: ₹{(item.price_at_purchase * item.quantity).toFixed(2)}
                         </p>
                       </div>

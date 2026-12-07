@@ -1,5 +1,6 @@
 import asyncio
 import re
+import unicodedata
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
@@ -11,8 +12,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assistant import operations
-from app.assistant.local import address_plan, shopping_plan
-from app.assistant.provider import admit_cloud_turn, interpret
+from app.assistant.intent import fast_intent, resolve_intent, resume_intent
+from app.assistant.local import LocalPlan, address_plan, shopping_plan
+from app.assistant.provider import admit_model_turn, interpret
 from app.assistant.schema import Checkout, Plan, Preference, Search, Step
 from app.catalog.products import SearchFilters
 from app.core.security import authenticated_user
@@ -22,6 +24,10 @@ from app.db.models.session import AgentApproval, ChatSession
 from app.db.models.user import User
 
 YES = {"yes", "yes proceed", "confirm", "approve", "go ahead"}
+PRIVATE_TEXT = re.compile(
+    r"\b(address|street|road|avenue|lane|apt|apartment|postal code|zip code|pincode|password|secret|preference|remember|deliver to|ship to)\b|\b\d{6,}\b|@",
+    re.I,
+)
 NO = {"no", "cancel", "decline"}
 
 
@@ -29,6 +35,7 @@ class Turn(BaseModel):
     text: str
     confirmation_id: UUID | None = None
     records: list[dict[str, Any]] = Field(default_factory=list)
+    choices: list[tuple[str, str]] = Field(default_factory=list)
     local_address_draft: dict[str, str] | None = Field(default=None, exclude=True)
     private_input: bool = Field(default=False, exclude=True)
 
@@ -39,7 +46,14 @@ class Turn(BaseModel):
                 "summary": self.text,
                 "confirmation_id": str(self.confirmation_id),
             }
-        return {"type": "response", "text": self.text, "records": self.records}
+        event: dict[str, Any] = {
+            "type": "response",
+            "text": self.text,
+            "records": self.records,
+        }
+        if self.choices:
+            event["choices"] = self.choices
+        return event
 
 
 class Proposal(BaseModel):
@@ -75,7 +89,7 @@ async def open_conversation(
 
 
 def fast_plan(message: str, role: UserRole) -> Plan | None:
-    normalized = message.strip(" .?!").lower()
+    normalized = message.strip(" .?!,;:").lower()
     reads = {
         "show my orders": "orders",
         "my orders": "orders",
@@ -85,7 +99,7 @@ def fast_plan(message: str, role: UserRole) -> Plan | None:
         "show my addresses": "addresses",
         "my addresses": "addresses",
         "show inventory": "inventory",
-        "show low stock": "inventory",
+        "show low stock": "low_stock",
     }
     if normalized in reads:
         return Plan.model_validate(
@@ -133,7 +147,11 @@ def fast_plan(message: str, role: UserRole) -> Plan | None:
             or normalized.startswith(("find ", "show ", "search for "))
         ):
             name = search[2].strip()
-            if " and " not in name and not name.startswith(("my ", "pending ")):
+            if (
+                " and " not in name
+                and not name.startswith(("my ", "pending "))
+                and not name.endswith((" in stock", " near me"))
+            ):
                 ceiling = (
                     max(Decimal(0), Decimal(search[3]) - Decimal("0.01"))
                     if search[3]
@@ -165,19 +183,13 @@ def remember_turn(
         {
             "role": "user",
             "content": message,
-            "private": result.private_input
-            or bool(
-                re.search(
-                    r"\b(address|street|postal code|pincode|preference|remember)\b|\b\d{6,}\b|@",
-                    message,
-                    flags=re.I,
-                )
-            ),
+            "private": result.private_input or bool(PRIVATE_TEXT.search(message)),
         },
         {
             "role": "assistant",
             "content": result.text,
             "records": result.records,
+            "choices": result.choices,
             "confirmation_id": str(result.confirmation_id)
             if result.confirmation_id
             else None,
@@ -188,25 +200,6 @@ def remember_turn(
     ]
     row.active_turn = None
     row.lease_until = None
-
-
-def grounded_context(row: ChatSession, role: UserRole, mode_version: int) -> str:
-    facts = [
-        {
-            key: value
-            for key, value in item.items()
-            if key in {"id", "name", "status", "price", "quantity", "stock", "package"}
-        }
-        for turn in row.history[-12:]
-        if turn.get("mode") == role.value and turn.get("mode_version") == mode_version
-        for item in turn.get("records", [])
-    ]
-    requests = [
-        str(turn.get("content", ""))[:400]
-        for turn in row.history[-8:]
-        if turn.get("role") == "user" and not turn.get("private")
-    ]
-    return str({"recent_requests": requests, "results": facts[-20:]})[:3500]
 
 
 async def approval_turn(
@@ -332,7 +325,9 @@ async def run_turn(
     approved: bool | None = None,
 ) -> Turn:
     claim = uuid4()
-    cleaned = re.sub(r"[^a-z ]", "", message.lower()).strip()
+    message = " ".join(unicodedata.normalize("NFC", message).split())
+    cleaned = message.casefold().strip(" .?!,;:")
+    finished = False
     async with AsyncSessionFactory.begin() as db:
         row = await owned_conversation(db, user_id, conversation_id, lock=True)
         user = await authenticated_user(db, token)
@@ -366,18 +361,11 @@ async def run_turn(
             )
             remember_turn(row, message, result, user.role, user.mode_version)
             return result
-        await db.execute(
-            update(AgentApproval)
-            .where(
-                AgentApproval.conversation_id == row.id,
-                AgentApproval.outcome.is_(None),
-            )
-            .values(outcome="This confirmation was replaced. No changes were made.")
-        )
         row.active_turn, row.lease_until = claim, utc_now() + timedelta(seconds=35)
-        context = grounded_context(row, role, version)
-        local = None
-        if role == UserRole.customer:
+        local: LocalPlan | None = None
+        if draft and draft.get("operation", "").startswith("intent_"):
+            local = await resume_intent(db, user_id, role, draft, message)
+        elif role == UserRole.customer:
             shopping = (
                 draft
                 if draft and draft.get("operation") in {"select_cart", "cart_budget"}
@@ -391,22 +379,24 @@ async def run_turn(
 
     try:
         plan = local.plan if local else fast_plan(message, role)
+        intent = None
         if not plan:
-            if re.search(
-                r"\b(address|street|postal code|pincode|preference|remember)\b|\b\d{6,}\b|@",
-                message,
-                flags=re.I,
-            ):
+            intent = fast_intent(message, role)
+        if not plan and not intent:
+            if PRIVATE_TEXT.search(message):
                 plan = Plan(
-                    question="Use the saved address form for private street details. Say “show my addresses” to select a saved address."
+                    question="For private details, use the corresponding form in Settings."
                 )
-            elif not admit_cloud_turn(user_id):
+            elif not admit_model_turn(user_id):
                 plan = Plan(
-                    question="The assistant is handling your requests too quickly. Wait a moment and retry."
+                    question="Too many assistant requests. Wait a moment and retry."
                 )
             else:
-                async with asyncio.timeout(18):
-                    plan = await interpret(message, role, context)
+                try:
+                    async with asyncio.timeout(26):
+                        intent = await interpret(message, role)
+                except TimeoutError:
+                    pass
         async with AsyncSessionFactory.begin() as db:
             row = await owned_conversation(db, user_id, conversation_id, lock=True)
             user = await authenticated_user(db, token)
@@ -419,8 +409,19 @@ async def run_turn(
                 raise HTTPException(
                     409, "The conversation or active mode changed. Try again."
                 )
+            await db.execute(
+                update(AgentApproval)
+                .where(
+                    AgentApproval.conversation_id == row.id,
+                    AgentApproval.outcome.is_(None),
+                )
+                .values(outcome="This confirmation was replaced. No changes were made.")
+            )
             try:
                 async with db.begin_nested():
+                    if intent is not None:
+                        local = await resolve_intent(db, user_id, role, intent, message)
+                        plan = local.plan
                     result = (
                         await evaluate_plan(db, row, user, plan, message)
                         if plan
@@ -432,16 +433,25 @@ async def run_turn(
                 result = Turn(text=str(exc.detail))
             if local:
                 result.local_address_draft = local.draft
-                result.private_input = True
+                result.private_input = bool(
+                    local.draft and not local.draft["operation"].startswith("intent_")
+                ) or bool(PRIVATE_TEXT.search(message))
+                result.choices = local.choices
             remember_turn(row, message, result, role, version)
-            return result
+        finished = True
+        return result
     finally:
-        async with AsyncSessionFactory.begin() as db:
-            await db.execute(
-                update(ChatSession)
-                .where(
-                    ChatSession.id == conversation_id,
-                    ChatSession.active_turn == claim,
-                )
-                .values(active_turn=None, lease_until=None)
+        if not finished:
+            await release_turn(conversation_id, claim)
+
+
+async def release_turn(conversation_id: UUID, claim: UUID) -> None:
+    async with AsyncSessionFactory.begin() as db:
+        await db.execute(
+            update(ChatSession)
+            .where(
+                ChatSession.id == conversation_id,
+                ChatSession.active_turn == claim,
             )
+            .values(active_turn=None, lease_until=None)
+        )

@@ -143,22 +143,20 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
   return (
     <div className="max-w-2xl mx-auto py-8 px-4 space-y-8 text-left">
       <div>
-        <h1 className="text-3xl font-semibold text-gray-800 dark:text-gray-200">Settings</h1>
-        <p className="text-sm text-gray-500">
-          Manage your theme, role, addresses, and agent memories
-        </p>
+        <h1 className="text-3xl font-semibold text-heading">Settings</h1>
+        <p className="text-sm text-muted">Manage your theme, role, addresses, and agent memories</p>
       </div>
 
       {/* Theme Control */}
-      <div className="p-6 glass-card space-y-4">
-        <h3 className="font-bold text-lg text-gray-800 dark:text-gray-200">Visual Theme</h3>
+      <div className="p-6 surface-card space-y-4">
+        <h3 className="font-bold text-lg text-heading">Visual Theme</h3>
         <div className="flex gap-4">
           <button
             onClick={() => setTheme('light')}
             className={`px-4 py-2 rounded-lg font-semibold border transition ${
               theme === 'light'
-                ? 'bg-accent border-accent text-white'
-                : 'border-gray-300 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-700 dark:text-gray-300'
+                ? 'bg-accent border-accent text-on-accent'
+                : 'border-border hover:bg-gray-50 dark:hover:bg-gray-900 text-heading'
             }`}
           >
             Light Mode
@@ -167,8 +165,8 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
             onClick={() => setTheme('dark')}
             className={`px-4 py-2 rounded-lg font-semibold border transition ${
               theme === 'dark'
-                ? 'bg-accent border-accent text-white'
-                : 'border-gray-300 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-700 dark:text-gray-300'
+                ? 'bg-accent border-accent text-on-accent'
+                : 'border-border hover:bg-gray-50 dark:hover:bg-gray-900 text-heading'
             }`}
           >
             Dark Mode
@@ -177,9 +175,9 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
       </div>
 
       {/* Role Switching */}
-      <div className="p-6 glass-card space-y-4">
-        <h3 className="font-bold text-lg text-gray-800 dark:text-gray-200">Role Selection</h3>
-        <p className="text-xs text-gray-500">
+      <div className="p-6 surface-card space-y-4">
+        <h3 className="font-bold text-lg text-heading">Role Selection</h3>
+        <p className="text-xs text-muted">
           Switching your role will customize your view between buying and managing inventory.
         </p>
         <div className="flex gap-4">
@@ -187,8 +185,8 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
             onClick={() => onRoleChange('customer')}
             className={`px-4 py-2 rounded-lg font-semibold border transition ${
               userRole === 'customer'
-                ? 'bg-accent border-accent text-white'
-                : 'border-gray-300 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-700 dark:text-gray-300'
+                ? 'bg-accent border-accent text-on-accent'
+                : 'border-border hover:bg-gray-50 dark:hover:bg-gray-900 text-heading'
             }`}
           >
             Customer View
@@ -197,8 +195,8 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
             onClick={() => onRoleChange('seller')}
             className={`px-4 py-2 rounded-lg font-semibold border transition ${
               userRole === 'seller'
-                ? 'bg-accent border-accent text-white'
-                : 'border-gray-300 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 text-gray-700 dark:text-gray-300'
+                ? 'bg-accent border-accent text-on-accent'
+                : 'border-border hover:bg-gray-50 dark:hover:bg-gray-900 text-heading'
             }`}
           >
             Seller Panel
@@ -208,9 +206,9 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
 
       {/* Address Management (Customer Only) */}
       {userRole === 'customer' && (
-        <div className="p-6 glass-card space-y-6">
+        <div className="p-6 surface-card space-y-6">
           <div className="flex justify-between items-center border-b pb-3 dark:border-gray-900">
-            <h3 className="font-bold text-lg text-gray-800 dark:text-gray-200 flex items-center gap-2">
+            <h3 className="font-bold text-lg text-heading flex items-center gap-2">
               <MapPin size={20} className="text-accent" />
               <span>Saved Addresses</span>
             </h3>
@@ -228,7 +226,7 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
                 });
                 setShowAddressForm(!showAddressForm);
               }}
-              className="flex items-center gap-1 px-3 py-1 bg-accent hover:bg-accent-hover text-white rounded-lg text-xs font-bold transition shadow-sm"
+              className="flex items-center gap-1 px-3 py-1 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-xs font-bold transition shadow-sm"
             >
               <Plus size={14} />
               <span>Add New</span>
@@ -239,91 +237,108 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
           {showAddressForm && (
             <form
               onSubmit={handleSaveAddress}
-              className="p-4 border dark:border-gray-900 rounded-xl bg-gray-50 dark:bg-gray-900/40 grid grid-cols-1 md:grid-cols-2 gap-4"
+              className="p-4 border dark:border-gray-900 rounded-xl bg-app grid grid-cols-1 md:grid-cols-2 gap-4"
             >
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-gray-400">
+                <label htmlFor="settings-field-1" className="text-[10px] font-bold text-muted">
                   Label (e.g. Home, Office)
                 </label>
                 <input
+                  id="settings-field-1"
                   type="text"
                   required
                   value={addressForm.label}
                   onChange={(e) => setAddressForm((f) => ({ ...f, label: e.target.value }))}
                   placeholder="Home"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-900 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-gray-400">Street Address</label>
+                <label htmlFor="settings-field-2" className="text-[10px] font-bold text-muted">
+                  Street Address
+                </label>
                 <input
+                  id="settings-field-2"
                   type="text"
                   required
                   value={addressForm.line1}
                   onChange={(e) => setAddressForm((f) => ({ ...f, line1: e.target.value }))}
                   placeholder="123 Main St"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-900 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-gray-400">
+                <label htmlFor="settings-field-3" className="text-[10px] font-bold text-muted">
                   Apt, Suite, Unit (Optional)
                 </label>
                 <input
+                  id="settings-field-3"
                   type="text"
                   value={addressForm.line2}
                   onChange={(e) => setAddressForm((f) => ({ ...f, line2: e.target.value }))}
                   placeholder="Apt 4B"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-900 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-gray-400">City</label>
+                <label htmlFor="settings-field-4" className="text-[10px] font-bold text-muted">
+                  City
+                </label>
                 <input
+                  id="settings-field-4"
                   type="text"
                   required
                   value={addressForm.city}
                   onChange={(e) => setAddressForm((f) => ({ ...f, city: e.target.value }))}
                   placeholder="Dublin"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-900 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-gray-400">State / Province</label>
+                <label htmlFor="settings-field-5" className="text-[10px] font-bold text-muted">
+                  State / Province
+                </label>
                 <input
+                  id="settings-field-5"
                   type="text"
                   value={addressForm.state}
                   onChange={(e) => setAddressForm((f) => ({ ...f, state: e.target.value }))}
                   placeholder="Leinster"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-900 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-bold text-gray-400">Postal / Zip Code</label>
+                <label htmlFor="settings-field-6" className="text-[10px] font-bold text-muted">
+                  Postal / Zip Code
+                </label>
                 <input
+                  id="settings-field-6"
                   type="text"
                   required
                   value={addressForm.postal_code}
                   onChange={(e) => setAddressForm((f) => ({ ...f, postal_code: e.target.value }))}
                   placeholder="D02 X285"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-900 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
               <div className="space-y-1 md:col-span-2">
-                <label className="text-[10px] font-bold text-gray-400">Country</label>
+                <label htmlFor="settings-field-7" className="text-[10px] font-bold text-muted">
+                  Country
+                </label>
                 <input
+                  id="settings-field-7"
                   type="text"
                   required
                   value={addressForm.country}
                   onChange={(e) => setAddressForm((f) => ({ ...f, country: e.target.value }))}
                   placeholder="Ireland"
-                  className="w-full px-3 py-2 border dark:border-gray-800 bg-white dark:bg-gray-900 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full px-3 py-2 border dark:border-gray-800 bg-surface rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-accent"
                 />
               </div>
 
@@ -343,13 +358,13 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
                     });
                     setShowAddressForm(false);
                   }}
-                  className="px-4 py-2 border dark:border-gray-800 text-gray-500 rounded-lg text-xs font-bold hover:bg-gray-50 dark:hover:bg-gray-900 transition"
+                  className="px-4 py-2 border dark:border-gray-800 text-muted rounded-lg text-xs font-bold hover:bg-gray-50 dark:hover:bg-gray-900 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2 bg-accent hover:bg-accent-hover text-white rounded-lg text-xs font-bold transition shadow-sm"
+                  className="px-6 py-2 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-xs font-bold transition shadow-sm"
                 >
                   Save Address
                 </button>
@@ -359,9 +374,9 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
 
           {/* Address List */}
           {loadingAddresses ? (
-            <p className="text-sm text-gray-400">Loading addresses...</p>
+            <p className="text-sm text-muted">Loading addresses...</p>
           ) : addresses.length === 0 ? (
-            <div className="p-4 border border-dashed rounded-lg text-center text-sm text-gray-400">
+            <div className="p-4 border border-dashed rounded-lg text-center text-sm text-muted">
               No addresses saved yet. Click "Add New" to add one!
             </div>
           ) : (
@@ -371,9 +386,7 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
                   key: 'label',
                   header: 'Label',
                   render: (val) => (
-                    <span className="font-bold text-gray-800 dark:text-gray-200 uppercase text-xs">
-                      {String(val)}
-                    </span>
+                    <span className="font-bold text-heading uppercase text-xs">{String(val)}</span>
                   ),
                 },
                 {
@@ -381,11 +394,11 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
                   header: 'Address',
                   render: (_, item) => (
                     <div className="text-xs">
-                      <p className="font-semibold text-gray-800 dark:text-gray-300">{item.line1}</p>
+                      <p className="font-semibold text-heading">{item.line1}</p>
                       {typeof item.line2 === 'string' && item.line2.trim().length > 0 ? (
                         <p className="text-gray-450">{item.line2}</p>
                       ) : null}
-                      <p className="text-gray-450 dark:text-gray-500 mt-0.5">
+                      <p className="text-gray-450 dark:text-muted mt-0.5">
                         {item.city}, {item.state} {item.postal_code}, {item.country}
                       </p>
                     </div>
@@ -400,9 +413,7 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
                         Default
                       </span>
                     ) : (
-                      <span className="text-[9px] text-gray-450 dark:text-gray-500">
-                        Alternative
-                      </span>
+                      <span className="text-[9px] text-gray-450 dark:text-muted">Alternative</span>
                     ),
                 },
                 {
@@ -458,19 +469,17 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
       )}
 
       {/* Facts Memory manager */}
-      <div className="p-6 glass-card space-y-4">
-        <h3 className="font-bold text-lg text-gray-800 dark:text-gray-200">
-          What I remember about you
-        </h3>
-        <p className="text-xs text-gray-500">
+      <div className="p-6 surface-card space-y-4">
+        <h3 className="font-bold text-lg text-heading">What I remember about you</h3>
+        <p className="text-xs text-muted">
           Only preferences you explicitly ask to save are stored here. You can edit or remove them.
         </p>
 
         {preferenceError && <p role="alert">Preference could not be saved.</p>}
         {loadingFacts ? (
-          <p className="text-sm text-gray-400">Loading memories...</p>
+          <p className="text-sm text-muted">Loading memories...</p>
         ) : facts.length === 0 ? (
-          <div className="p-4 border border-dashed rounded-lg text-center text-sm text-gray-400">
+          <div className="p-4 border border-dashed rounded-lg text-center text-sm text-muted">
             No preferences saved yet. Try “remember that I prefer vegetarian products” in chat.
           </div>
         ) : (
@@ -481,9 +490,7 @@ export const Settings: React.FC<SettingsProps> = ({ userRole, onRoleChange }) =>
                   <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-accent-bg dark:bg-accent-bg text-accent dark:text-accent mr-3">
                     {fact.category}
                   </span>
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                    "{fact.fact_text}"
-                  </span>
+                  <span className="text-sm font-medium text-heading">"{fact.fact_text}"</span>
                 </div>
                 {editedFact?.id === fact.id ? (
                   <form

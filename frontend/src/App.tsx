@@ -1,34 +1,42 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 
 import { AppSidebar } from './components/AppSidebar';
-import { Agent } from './pages/Agent';
-import { Cart } from './pages/Cart';
 import { Catalog } from './pages/Catalog';
-import { Checkout } from './pages/Checkout';
-import { FulfillmentQueue } from './pages/FulfillmentQueue';
 import { Home } from './pages/Home';
-import { InventoryManagement } from './pages/InventoryManagement';
 import { ItemDetail } from './pages/ItemDetail';
 import { Login } from './pages/Login';
-import { Orders } from './pages/Orders';
-import { SellerAnalysis } from './pages/SellerAnalysis';
-import { SellerDashboard } from './pages/SellerDashboard';
-import { Settings } from './pages/Settings';
-import { authService } from './services/api';
+import { authService, SESSION_EXPIRED } from './services/api';
 import { useUIStore } from './store/uiStore';
+
+const Agent = lazy(() => import('./pages/Agent').then((page) => ({ default: page.Agent })));
+const Cart = lazy(() => import('./pages/Cart').then((page) => ({ default: page.Cart })));
+const Checkout = lazy(() =>
+  import('./pages/Checkout').then((page) => ({ default: page.Checkout }))
+);
+const FulfillmentQueue = lazy(() =>
+  import('./pages/FulfillmentQueue').then((page) => ({ default: page.FulfillmentQueue }))
+);
+const InventoryManagement = lazy(() =>
+  import('./pages/InventoryManagement').then((page) => ({ default: page.InventoryManagement }))
+);
+const Orders = lazy(() => import('./pages/Orders').then((page) => ({ default: page.Orders })));
+const SellerAnalysis = lazy(() =>
+  import('./pages/SellerAnalysis').then((page) => ({ default: page.SellerAnalysis }))
+);
+const SellerDashboard = lazy(() =>
+  import('./pages/SellerDashboard').then((page) => ({ default: page.SellerDashboard }))
+);
+const Settings = lazy(() =>
+  import('./pages/Settings').then((page) => ({ default: page.Settings }))
+);
 
 const queryClient = new QueryClient();
 
 export const AppContent: React.FC = () => {
-  if (import.meta.env.DEV) {
-    // eslint-disable-next-line no-console
-    console.log('[Dev Render] App / AppContent');
-  }
-
-  const { theme } = useUIStore();
+  const theme = useUIStore((state) => state.theme);
   const [user, setUser] = useState<{ name: string; role: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const location = useLocation();
@@ -57,6 +65,16 @@ export const AppContent: React.FC = () => {
     void fetchProfile();
   }, [fetchProfile]);
 
+  useEffect(() => {
+    const clear = () => {
+      setUser(null);
+      useUIStore.getState().clearSession();
+      queryClient.clear();
+    };
+    window.addEventListener(SESSION_EXPIRED, clear);
+    return () => window.removeEventListener(SESSION_EXPIRED, clear);
+  }, []);
+
   const handleLogout = useCallback(async () => {
     try {
       await authService.logout();
@@ -71,6 +89,7 @@ export const AppContent: React.FC = () => {
   async function handleRoleChange(newRole: 'customer' | 'seller') {
     try {
       await authService.switchRole(newRole);
+      queryClient.clear();
       const data = await authService.getMe();
       if ('name' in data && 'role' in data) {
         setUser({ name: data.name, role: data.role });
@@ -101,7 +120,7 @@ export const AppContent: React.FC = () => {
 
   if (connectionError) {
     return (
-      <main className="m-8 glass-card max-w-lg space-y-4 p-6">
+      <main className="m-8 surface-card max-w-lg space-y-4 p-6">
         <h1 className="text-xl font-semibold">GroceryGenie is unavailable</h1>
         <p role="alert">The app could not reach the account service.</p>
         <button
@@ -133,55 +152,66 @@ export const AppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex bg-app text-heading transition-colors duration-300">
+    <div className="app-shell">
       <AppSidebar user={user} onLogout={handleLogout} />
 
-      <main className="flex-1 min-w-0 h-screen overflow-y-auto pt-14 md:pt-0">
-        <div className="w-full max-w-7xl mx-auto px-4 md:px-8 py-6 pb-24">
-          <Routes>
-            <Route
-              path="/"
-              element={user.role === 'seller' ? <Navigate to="/seller" /> : <Home />}
-            />
-            <Route
-              path="/items"
-              element={user.role === 'seller' ? <Navigate to="/seller" /> : <Catalog />}
-            />
-            <Route
-              path="/items/:id"
-              element={user.role === 'seller' ? <Navigate to="/seller" /> : <ItemDetail />}
-            />
-            <Route
-              path="/cart"
-              element={user.role === 'customer' ? <Cart /> : <Navigate to="/seller" />}
-            />
-            <Route
-              path="/checkout"
-              element={user.role === 'customer' ? <Checkout /> : <Navigate to="/seller" />}
-            />
-            <Route
-              path="/orders"
-              element={user.role === 'customer' ? <Orders /> : <Navigate to="/seller" />}
-            />
-            <Route path="/settings" element={<Settings {...settingsProps} />} />
-            <Route
-              path="/seller"
-              element={user.role === 'seller' ? <SellerDashboard /> : <Navigate to="/items" />}
-            />
-            <Route
-              path="/fulfillment"
-              element={user.role === 'seller' ? <FulfillmentQueue /> : <Navigate to="/items" />}
-            />
-            <Route
-              path="/inventory"
-              element={user.role === 'seller' ? <InventoryManagement /> : <Navigate to="/items" />}
-            />
-            <Route
-              path="/analysis"
-              element={user.role === 'seller' ? <SellerAnalysis /> : <Navigate to="/items" />}
-            />
-            <Route path="/agent" element={<Agent />} />
-          </Routes>
+      <main id="main-content" className="min-w-0">
+        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+          <Suspense
+            fallback={
+              <p role="status" className="surface-card p-4">
+                Loading page…
+              </p>
+            }
+          >
+            <Routes>
+              <Route
+                path="/"
+                element={user.role === 'seller' ? <Navigate to="/seller" /> : <Home />}
+              />
+              <Route
+                path="/items"
+                element={user.role === 'seller' ? <Navigate to="/seller" /> : <Catalog />}
+              />
+              <Route
+                path="/items/:id"
+                element={user.role === 'seller' ? <Navigate to="/seller" /> : <ItemDetail />}
+              />
+              <Route
+                path="/cart"
+                element={user.role === 'customer' ? <Cart /> : <Navigate to="/seller" />}
+              />
+              <Route
+                path="/checkout"
+                element={user.role === 'customer' ? <Checkout /> : <Navigate to="/seller" />}
+              />
+              <Route
+                path="/orders"
+                element={user.role === 'customer' ? <Orders /> : <Navigate to="/seller" />}
+              />
+              <Route path="/settings" element={<Settings {...settingsProps} />} />
+              <Route
+                path="/seller"
+                element={user.role === 'seller' ? <SellerDashboard /> : <Navigate to="/items" />}
+              />
+              <Route
+                path="/fulfillment"
+                element={user.role === 'seller' ? <FulfillmentQueue /> : <Navigate to="/items" />}
+              />
+              <Route
+                path="/inventory"
+                element={
+                  user.role === 'seller' ? <InventoryManagement /> : <Navigate to="/items" />
+                }
+              />
+              <Route
+                path="/analysis"
+                element={user.role === 'seller' ? <SellerAnalysis /> : <Navigate to="/items" />}
+              />
+              <Route path="/agent" element={<Agent key={user.role} role={user.role} />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </div>
       </main>
     </div>

@@ -1,96 +1,167 @@
+import { Mic, Send, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { ProductImage } from '../components/ProductImage';
 import { useVoiceSession } from '../contexts/VoiceSessionContext';
-import { api } from '../services/api';
-import type { AssistantEvent, ConversationMessage } from '../services/assistant';
+import { api, notifySessionExpired } from '../services/api';
+import type { AssistantEvent, ConversationMessage, ResultRecord } from '../services/assistant';
 import { useUIStore } from '../store/uiStore';
 
-type Mode = 'select' | 'text' | 'voice';
-type RenderMessage = ConversationMessage & { key: string };
-const identified = (message: ConversationMessage): RenderMessage => ({
+type Mode = 'text' | 'voice';
+type RenderMessage = ConversationMessage & { key: number };
+type Conversation = { id: string; title: string };
+type Decision = { confirmation_id: string; approved: boolean };
+let messageKey = 0;
+const identify = (message: ConversationMessage): RenderMessage => ({
   ...message,
-  key: window.crypto.randomUUID(),
+  key: ++messageKey,
 });
 
-type Conversation = { id: string; updated_at: string };
+function ResultCard({ record }: { record: ResultRecord }) {
+  if (record.kind === 'product') {
+    return (
+      <Link to={`/items/${record.id}`} className="assistant-product">
+        <ProductImage src={record.image_url} className="h-16 w-16 rounded-lg" />
+        <div className="min-w-0">
+          <p className="font-semibold text-heading break-words">{record.name}</p>
+          <p className="text-sm text-muted">
+            {record.package}
+            {typeof record.seller === 'string' ? ` · ${record.seller}` : ''}
+          </p>
+          <p className="text-sm text-accent font-semibold">
+            ₹{Number(record.price).toFixed(2)} ·{' '}
+            {(record.stock ?? 0) > 0 ? `${record.stock} available` : 'Out of stock'}
+          </p>
+        </div>
+      </Link>
+    );
+  }
+  return (
+    <div className="assistant-record">
+      <span>{record.name}</span>
+      <span className="capitalize text-muted">
+        {record.status?.replaceAll('_', ' ') ??
+          (record.quantity !== undefined
+            ? `× ${record.quantity}`
+            : record.stock !== undefined
+              ? `${record.stock} in stock`
+              : '')}
+      </span>
+    </div>
+  );
+}
 
-export function Agent() {
-  const { sessionId, setSessionId } = useUIStore();
-  const [mode, setMode] = useState<Mode>('select');
+export function Agent({ role }: { role: string }) {
+  const sessionId = useUIStore((state) => state.sessionId);
+  const setSessionId = useUIStore((state) => state.setSessionId);
+  const [mode, setMode] = useState<Mode>('text');
   const [messages, setMessages] = useState<RenderMessage[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pending = useRef<AbortController | null>(null);
-  const tail = useRef<HTMLDivElement>(null);
+  const historyRequest = useRef<AbortController | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
 
   function receive(event: AssistantEvent) {
-    setMessages((history) => [
-      ...history.map((message) => ({ ...message, confirmation_id: null })),
-      identified(
-        event.type === 'permission_request'
-          ? { role: 'assistant', content: event.summary, confirmation_id: event.confirmation_id }
-          : { role: 'assistant', content: event.text, records: event.records ?? [] }
-      ),
-    ]);
+    if (event.type === 'error') {
+      if (event.status === 401) notifySessionExpired();
+      else setError(event.text);
+      return;
+    }
+    const message = identify(
+      event.type === 'permission_request'
+        ? { role: 'assistant', content: event.summary, confirmation_id: event.confirmation_id }
+        : {
+            role: 'assistant',
+            content: event.text,
+            records: event.records ?? [],
+            choices: event.choices ?? [],
+          }
+    );
+    setMessages((previous) => [...previous, message]);
   }
 
   const voice = useVoiceSession({
     session: setSessionId,
-    speech: (text) =>
-      setMessages((history) => [...history, identified({ role: 'user', content: text })]),
+    speech: (text) => {
+      const message = identify({ role: 'user', content: text });
+      setMessages((previous) => [...previous, message]);
+    },
     event: receive,
   });
+  const voiceActive = voice.status !== 'idle' && voice.status !== 'disconnected';
 
   useEffect(() => {
-    tail.current?.scrollIntoView({ block: 'nearest' });
+    const log = scroller.current;
+    if (log) log.scrollTop = log.scrollHeight;
   }, [messages]);
 
-  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    void api
+      .get<Conversation[]>('/chat/conversations', { signal: controller.signal })
+      .then((result) => setConversations(result.data))
+      .catch(() => undefined);
+    const current = useUIStore.getState().sessionId;
+    if (current !== null) void loadHistory(current);
+    return () => {
+      controller.abort();
+      pending.current?.abort();
+      historyRequest.current?.abort();
+    };
+  }, []);
 
   async function listConversations() {
-    setConversations((await api.get<Conversation[]>('/chat/conversations')).data);
+    const result = await api.get<Conversation[]>('/chat/conversations');
+    setConversations(result.data);
   }
 
-  async function history(id: string) {
-    const response = await api.get<{ messages: ConversationMessage[] }>('/chat/history', {
-      params: { session_id: id },
-    });
-    const saved = response.data.messages;
-    setMessages(
-      saved.map((entry, index) =>
-        identified(index < saved.length - 1 ? { ...entry, confirmation_id: null } : entry)
-      )
-    );
-  }
-
-  function selectMode(next: Mode) {
-    setError('');
-    setMode(next);
-    if (next !== 'voice') voice.endSession();
-    if (next !== 'select') {
-      void listConversations().catch(() => undefined);
-      if (sessionId !== null && messages.length === 0) {
-        void history(sessionId).catch(() => {
-          setSessionId(null);
-          setError('Previous conversation unavailable. You can start a new one.');
-        });
+  async function loadHistory(id: string) {
+    historyRequest.current?.abort();
+    const controller = new AbortController();
+    historyRequest.current = controller;
+    try {
+      const result = await api.get<{ messages: ConversationMessage[] }>('/chat/history', {
+        params: { session_id: id },
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted && useUIStore.getState().sessionId === id) {
+        setMessages(result.data.messages.map(identify));
       }
+    } catch {
+      if (!controller.signal.aborted) setError('Conversation could not be refreshed.');
+    } finally {
+      if (historyRequest.current === controller) historyRequest.current = null;
     }
   }
 
-  async function send(text: string, decision?: { confirmation_id: string; approved: boolean }) {
-    if (busy || (text.trim().length === 0 && decision === undefined)) return;
+  function selectMode(next: Mode) {
+    if (mode === next) return;
+    setError('');
+    if (next === 'text') {
+      voice.endSession();
+      const current = useUIStore.getState().sessionId;
+      if (current !== null) void loadHistory(current);
+    }
+    setMode(next);
+  }
+
+  async function send(text: string, decision?: Decision) {
+    if (pending.current || voiceActive || (!text.trim() && !decision)) return;
+    historyRequest.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
     setError('');
     setInput('');
-    const submitted =
-      decision === undefined ? text.trim() : decision.approved ? 'Confirm' : 'Cancel';
-    setMessages((history) => [...history, identified({ role: 'user', content: submitted })]);
+    const submitted = decision ? (decision.approved ? 'Confirm' : 'Cancel') : text.trim();
+    const entry = identify({ role: 'user', content: submitted });
+    setMessages((previous) => [...previous, entry]);
+    let id = sessionId;
+    const timeout = window.setTimeout(() => controller.abort('timeout'), 32_000);
     try {
       const response = await fetch('/api/v1/chat/text', {
         method: 'POST',
@@ -99,230 +170,287 @@ export function Agent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: sessionId, message: submitted, ...decision }),
       });
-      if (!response.ok) throw new Error(`Request failed (${response.status})`);
-      const id = response.headers.get('X-Session-ID');
+      if (response.status === 401) notifySessionExpired();
+      if (!response.ok) throw new Error('Request failed');
+      id = response.headers.get('X-Session-ID');
       if (id !== null) setSessionId(id);
       const payload = (await response.text()).split('\n').find((line) => line.startsWith('data: '));
-      if (payload === undefined) throw new Error('Missing assistant response');
+      if (payload === undefined) throw new Error('Missing response');
       receive(JSON.parse(payload.slice(6)) as AssistantEvent);
-      void listConversations().catch(() => undefined);
+      if (id !== sessionId) void listConversations().catch(() => undefined);
     } catch {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
         setError(
-          'The assistant could not return a response. Refresh the conversation before retrying an action.'
+          'The request could not finish. Review the refreshed conversation before retrying.'
         );
+      }
+      if (id !== null) await loadHistory(id);
+      else setMessages((previous) => previous.filter((message) => message.key !== entry.key));
     } finally {
-      setBusy(false);
-      pending.current = null;
+      window.clearTimeout(timeout);
+      if (pending.current === controller) {
+        setBusy(false);
+        pending.current = null;
+      }
     }
   }
 
+  const examples =
+    role === 'seller'
+      ? ['Show low stock', 'Show my pending orders', 'Show sales report']
+      : ['Find milk under ₹50', 'Show my cart', 'Show my orders'];
+  const canChoose = !busy && (!voiceActive || voice.status === 'listening');
+
   return (
-    <section className="glass-panel flex min-h-[32rem] flex-col gap-4 p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">GroceryGenie Assistant</h1>
-        {mode !== 'select' && (
-          <nav aria-label="Assistant modes" className="flex gap-3">
-            <button
-              className="rounded-lg border px-3 py-2"
-              type="button"
-              disabled={busy}
-              onClick={() => selectMode('text')}
-            >
-              Text Mode
-            </button>
-            <button
-              className="rounded-lg border px-3 py-2"
-              type="button"
-              disabled={busy}
-              onClick={() => selectMode('voice')}
-            >
-              Voice Mode
-            </button>
-          </nav>
-        )}
-      </header>
-      {mode === 'select' ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+    <section className="assistant-page">
+      <header className="assistant-heading">
+        <div>
+          <h1 className="text-4xl font-medium">GroceryGenie Assistant</h1>
+          <p className="mt-2 text-muted">
+            {role === 'seller'
+              ? 'Review orders, stock, and sales.'
+              : 'Find groceries, review your cart, or place an order.'}
+          </p>
+        </div>
+        <div className="assistant-modes" role="group" aria-label="Assistant modes">
           <button
-            className="glass-card p-6 text-left"
+            className="btn-ghost"
             type="button"
+            aria-pressed={mode === 'text'}
+            disabled={busy}
             onClick={() => selectMode('text')}
           >
-            <span className="block text-lg font-semibold">Text Mode</span>Type your grocery request.
+            Text Mode
           </button>
           <button
-            className="glass-card p-6 text-left"
+            className="btn-ghost"
             type="button"
+            aria-pressed={mode === 'voice'}
+            disabled={busy}
             onClick={() => selectMode('voice')}
           >
-            <span className="block text-lg font-semibold">Voice Mode</span>Speak and listen
-            hands-free.
+            <Mic size={16} aria-hidden="true" />
+            Voice Mode
           </button>
         </div>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-3">
-            <label className="flex items-center gap-2">
-              Conversation
-              <select
-                className="rounded border bg-app p-2"
-                disabled={busy || voice.status !== 'idle'}
-                value={sessionId ?? ''}
-                onChange={(event) => {
-                  const id = event.target.value;
-                  setSessionId(id || null);
-                  setMessages([]);
-                  if (id.length > 0)
-                    void history(id).catch(() => setError('Conversation could not be loaded.'));
-                }}
-              >
-                <option value="">New conversation</option>
-                {conversations.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {new Date(item.updated_at).toLocaleString()}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {sessionId !== null && (
-              <button
-                className="rounded border px-3"
-                type="button"
-                disabled={busy || voice.status !== 'idle'}
-                onClick={() => {
-                  void api
-                    .delete(`/chat/conversations/${sessionId}`)
-                    .then(() => {
-                      setSessionId(null);
-                      setMessages([]);
-                      return listConversations();
-                    })
-                    .catch(() => setError('Conversation could not be deleted.'));
-                }}
-              >
-                Delete conversation
-              </button>
-            )}
-          </div>
-          {mode === 'voice' && (
-            <div className="flex flex-wrap items-center gap-3">
-              {voice.status === 'idle' ? (
-                <button
-                  className="rounded-lg bg-accent px-4 py-2 text-white"
-                  type="button"
-                  onClick={() => void voice.startSession(sessionId)}
-                >
-                  Start voice session
-                </button>
-              ) : (
-                <button
-                  className="rounded-lg border px-4 py-2"
-                  type="button"
-                  onClick={voice.endSession}
-                >
-                  End voice session
-                </button>
-              )}
-              {voice.status === 'speaking' || voice.status === 'thinking' ? (
-                <button
-                  className="rounded-lg border px-3 py-2"
-                  type="button"
-                  onClick={voice.interrupt}
-                >
-                  Interrupt
-                </button>
-              ) : null}
-              <span role="status">
-                {voice.status === 'idle' ? 'Microphone is off' : voice.status}
-              </span>
-            </div>
-          )}
-          {error.length > 0 || voice.error.length > 0 ? (
-            <p role="alert">{error || voice.error}</p>
-          ) : null}
-          <div
-            role="log"
-            aria-label="Conversation messages"
-            className="space-y-3 overflow-y-auto rounded-xl border p-3"
-            style={{ maxHeight: '55vh' }}
+      </header>
+      <div className="assistant-toolbar">
+        <label className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+          Conversation
+          <select
+            className="field-input min-h-10 max-w-full px-2"
+            disabled={busy || voiceActive}
+            value={sessionId ?? ''}
+            onChange={(event) => {
+              const id = event.target.value;
+              historyRequest.current?.abort();
+              setSessionId(id || null);
+              setMessages([]);
+              setError('');
+              if (id) void loadHistory(id);
+            }}
           >
-            {messages.length === 0 && <p>Try “find milk under ₹50” or “show my orders”.</p>}
-            {messages.map((message) => (
-              <article
-                key={message.key}
-                className={
-                  message.role === 'assistant' ? 'glass-card mr-12 p-3' : 'glass-card ml-12 p-3'
-                }
-              >
-                <p className="text-xs font-semibold">
-                  {message.role === 'assistant' ? 'GroceryGenie' : 'You'}
-                </p>
-                <p className="whitespace-pre-wrap">{message.content}</p>
-                {(message.records ?? [])
-                  .filter((record) => record.package !== undefined)
-                  .map((record) => (
-                    <Link
-                      key={record.id}
-                      to={`/items/${record.id}`}
-                      className="mt-2 block rounded border p-2"
-                    >
-                      {record.name} · {record.package} · ₹{record.price}
-                    </Link>
-                  ))}
-                {typeof message.confirmation_id === 'string' ? (
-                  <div className="mt-3 flex gap-2">
-                    {[true, false].map((approved) => (
-                      <button
-                        className="rounded-lg border px-3 py-2"
-                        type="button"
-                        key={String(approved)}
-                        disabled={busy}
-                        onClick={() => {
-                          const id = message.confirmation_id;
-                          if (typeof id !== 'string') return;
-                          if (mode === 'voice' && voice.status !== 'idle')
-                            voice.confirm(id, approved);
-                          else void send('', { confirmation_id: id, approved });
-                        }}
-                      >
-                        {approved ? 'Confirm action' : 'Cancel action'}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </article>
+            <option value="">New conversation</option>
+            {sessionId !== null && !conversations.some((item) => item.id === sessionId) && (
+              <option value={sessionId}>Current conversation</option>
+            )}
+            {conversations.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
             ))}
-            <div ref={tail} />
-          </div>
-          {busy && <p role="status">Processing request…</p>}
-          {mode === 'text' || voice.status === 'idle' ? (
-            <form
-              className="flex items-end gap-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void send(input);
+          </select>
+        </label>
+        {sessionId !== null && (
+          <button
+            className="btn-ghost"
+            type="button"
+            disabled={busy || voiceActive}
+            onClick={() => {
+              void api
+                .delete(`/chat/conversations/${sessionId}`)
+                .then(() => {
+                  historyRequest.current?.abort();
+                  setSessionId(null);
+                  setMessages([]);
+                  return listConversations();
+                })
+                .catch(() => setError('Conversation could not be deleted.'));
+            }}
+          >
+            Delete conversation
+          </button>
+        )}
+      </div>
+      {mode === 'voice' && (
+        <div className="surface-card flex flex-wrap items-center gap-2 p-3">
+          {!voiceActive ? (
+            <button
+              className="btn-primary"
+              type="button"
+              onClick={() => {
+                historyRequest.current?.abort();
+                void voice.startSession(sessionId);
               }}
             >
-              <label className="grid flex-1 gap-1">
-                Message
-                <input
-                  className="rounded-lg border bg-transparent p-3"
-                  value={input}
-                  maxLength={500}
-                  onChange={(event) => setInput(event.target.value)}
-                />
-              </label>
+              <Mic size={16} aria-hidden="true" />
+              Start voice session
+            </button>
+          ) : (
+            <>
               <button
-                className="rounded-lg bg-accent px-4 py-3 text-white"
-                type="submit"
-                disabled={busy || input.trim().length === 0}
+                className="btn-secondary"
+                type="button"
+                onClick={() => {
+                  voice.endSession();
+                  if (sessionId !== null) void loadHistory(sessionId);
+                }}
               >
-                Send
+                End voice session
               </button>
-            </form>
-          ) : null}
-        </>
+              <button
+                className="btn-ghost"
+                type="button"
+                aria-pressed={voice.muted}
+                onClick={voice.toggleMute}
+              >
+                Mute
+              </button>
+              {['speaking', 'thinking', 'transcribing'].includes(voice.status) && (
+                <button className="btn-ghost" type="button" onClick={voice.interrupt}>
+                  Interrupt
+                </button>
+              )}
+            </>
+          )}
+          <span className="capitalize text-sm text-muted" role="status">
+            {voice.status === 'idle' ? 'Microphone is off' : voice.status}
+          </span>
+        </div>
+      )}
+      {(error || (mode === 'voice' && voice.error)) && (
+        <p className="surface-card p-3 text-[var(--danger)]" role="alert">
+          {error || voice.error}
+        </p>
+      )}
+      <div
+        ref={scroller}
+        className="assistant-log surface-panel"
+        role="log"
+        aria-label="Conversation messages"
+      >
+        {!messages.length && (
+          <div className="assistant-empty">
+            <Sparkles aria-hidden="true" size={26} />
+            <p>What can I help you with?</p>
+            {mode === 'text' && (
+              <div className="flex flex-wrap justify-center gap-2">
+                {examples.map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => void send(example)}
+                  >
+                    {example}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {messages.map((message, index) => {
+          const active = index === messages.length - 1;
+          const confirmation = message.confirmation_id;
+          return (
+            <article className={`assistant-message ${message.role}`} key={message.key}>
+              <p className="mb-1 text-xs font-bold text-accent">
+                {message.role === 'assistant' ? 'GroceryGenie' : 'You'}
+              </p>
+              <p className="whitespace-pre-wrap break-words">{message.content}</p>
+              {message.records?.map((record) => (
+                <ResultCard key={record.id} record={record} />
+              ))}
+              {active && (message.choices?.length ?? 0) > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {message.choices?.map(([label, value]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="btn-secondary"
+                      disabled={!canChoose}
+                      onClick={() => {
+                        if (voiceActive) voice.choose(value);
+                        else void send(value);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {active && typeof confirmation === 'string' && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {[true, false].map((approved) => (
+                    <button
+                      key={String(approved)}
+                      className={approved ? 'btn-primary' : 'btn-secondary'}
+                      type="button"
+                      disabled={!canChoose}
+                      onClick={() => {
+                        if (voiceActive) voice.confirm(confirmation, approved);
+                        else void send('', { confirmation_id: confirmation, approved });
+                      }}
+                    >
+                      {approved ? 'Confirm action' : 'Cancel action'}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      {busy && (
+        <p role="status" className="text-sm text-muted">
+          Processing request…
+        </p>
+      )}
+      {mode === 'text' && (
+        <form
+          className="assistant-composer surface-card"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void send(input);
+          }}
+        >
+          <label className="sr-only" htmlFor="assistant-message">
+            Message
+          </label>
+          <input
+            className="field-input min-h-11 flex-1 px-3"
+            id="assistant-message"
+            placeholder="Message GroceryGenie"
+            value={input}
+            maxLength={500}
+            onChange={(event) => setInput(event.target.value)}
+          />
+          {busy ? (
+            <button
+              className="btn-secondary"
+              type="button"
+              onClick={() => pending.current?.abort()}
+            >
+              <X size={16} aria-hidden="true" />
+              Cancel
+            </button>
+          ) : (
+            <button className="btn-primary" type="submit" disabled={!input.trim()}>
+              <Send size={16} aria-hidden="true" />
+              Send
+            </button>
+          )}
+        </form>
       )}
     </section>
   );

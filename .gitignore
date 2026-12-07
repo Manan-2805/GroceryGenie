@@ -28,3 +28,5 @@ uploads/
 backend/prompt_logs/
 .coverage
 .coverage.*
+
+/.cache/

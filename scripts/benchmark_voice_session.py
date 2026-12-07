@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import os
+import struct
 import sys
 from statistics import median
 from time import perf_counter
@@ -61,25 +62,22 @@ async def exercise(
         url, origin=origin, additional_headers={"Cookie": f"{SESSION_COOKIE}={key}"}
     ) as socket:
         async with asyncio.timeout(90):
-            greeting_at = perf_counter()
+            ready_at = perf_counter()
             while True:
                 frame = await socket.recv()
-                if (
-                    isinstance(frame, str)
-                    and json.loads(frame)["type"] == "playback_ended"
-                ):
+                if isinstance(frame, str) and json.loads(frame)["type"] == "listening":
                     break
-            greeting_s = perf_counter() - greeting_at
-            await socket.send(json.dumps({"type": "playback_complete"}))
+            startup_s = perf_counter() - ready_at
+            header = struct.pack("<I", 0)
             for _ in range(4):
-                await socket.send(bytes(1024))
+                await socket.send(header + bytes(1024))
                 await asyncio.sleep(1024 / 32000)
             for offset in range(0, len(pcm), 1024):
-                await socket.send(pcm[offset : offset + 1024])
+                await socket.send(header + pcm[offset : offset + 1024])
                 await asyncio.sleep(1024 / 32000)
             ended = perf_counter()
             for _ in range(20):
-                await socket.send(bytes(1024))
+                await socket.send(header + bytes(1024))
                 await asyncio.sleep(1024 / 32000)
             transcript, response, asr_s = "", "", 0.0
             while True:
@@ -87,7 +85,7 @@ async def exercise(
                 if isinstance(frame, bytes):
                     return {
                         "verified": bool(transcript and "No orders" in response),
-                        "greeting_s": greeting_s,
+                        "session_start_s": startup_s,
                         "end_of_speech_to_first_pcm_s": perf_counter() - ended,
                         "asr_s": asr_s,
                         "transcript": transcript,
@@ -106,7 +104,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="ws://127.0.0.1:8000/api/v1/ws/voice")
     parser.add_argument("--origin", default="http://localhost:5173")
-    parser.add_argument("--sessions", type=int, choices=range(1, 6), default=5)
+    parser.add_argument("--sessions", type=int, choices=range(1, 6), default=1)
     args = parser.parse_args()
     if urlsplit(args.url).hostname not in {"localhost", "127.0.0.1", "::1"}:
         parser.error("Run against a loopback GroceryGenie server.")

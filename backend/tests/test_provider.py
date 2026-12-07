@@ -5,22 +5,28 @@ import httpx
 import pytest
 
 from app.assistant import provider
+from app.assistant.intent import CustomerIntent, SellerIntent
 from app.db.models.enums import UserRole
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize("recovery", [True, False])
-async def test_provider_fallback_is_bounded_and_parses_approved_schema(
+async def test_cloud_fallback_is_bounded_and_validates_the_role_schema(
     monkeypatch, recovery
 ):
+    monkeypatch.setattr(provider.settings, "OLLAMA_URL", "")
     monkeypatch.setattr(
         provider.settings,
         "LLM_PROVIDERS",
-        """[
-        {"name":"primary","base_url":"https://primary.example.invalid/v1","model":"example","api_key":"synthetic-test-key","reasoning_effort":"low","token_limit_field":"max_completion_tokens"},
-        {"name":"fallback","base_url":"https://fallback.example.invalid/v1","model":"example","api_key":"synthetic-test-key"},
-        {"name":"unused","base_url":"https://unused.example.invalid/v1","model":"example","api_key":"synthetic-test-key"}
-    ]""",
+        json.dumps(
+            [
+                {
+                    "base_url": f"https://{name}.invalid/v1",
+                    "model": "example",
+                    "api_key": "synthetic-test-key",
+                }
+                for name in ["primary", "fallback", "unused"]
+            ]
+        ),
     )
     observed = []
 
@@ -29,98 +35,73 @@ async def test_provider_fallback_is_bounded_and_parses_approved_schema(
         assert request.headers["authorization"] == "Bearer synthetic-test-key"
         assert request.url.path == "/v1/chat/completions"
         if len(observed) == 1:
-            body = json.loads(request.content)
-            assert body["reasoning_effort"] == "low"
-            assert body["max_completion_tokens"] == 900
-            assert "max_tokens" not in body
             return httpx.Response(429)
-        if not recovery:
-            return httpx.Response(
-                200,
-                json={
-                    "choices": [
-                        {
-                            "message": {
-                                "role": "assistant",
-                                "content": '{"steps":[{"tool":"unknown"}]}',
-                            }
-                        }
-                    ]
-                },
-            )
+        content = json.dumps({"action": "orders" if recovery else "add_stock"})
         return httpx.Response(
-            200,
-            json={
-                "choices": [
-                    {
-                        "message": {
-                            "role": "assistant",
-                            "content": '{"steps":[{"tool":"orders"}]}',
-                        }
-                    }
-                ],
-                "usage": {"prompt_tokens": 17, "completion_tokens": 8},
-            },
+            200, json={"choices": [{"message": {"content": content}}]}
         )
 
-    client = httpx.AsyncClient
-
-    def mock_client(**kwargs: Any) -> httpx.AsyncClient:
-        return client(transport=httpx.MockTransport(serve), **kwargs)
-
-    monkeypatch.setattr(provider.httpx, "AsyncClient", mock_client)
-    result = await provider.interpret("List my recent orders.", UserRole.customer, "")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+        result = await provider.request_intent(
+            client, "Recent orders please", UserRole.customer
+        )
     assert len(observed) == 2
-    assert (result is not None) == recovery
+    assert isinstance(result, CustomerIntent) if recovery else result is None
     if result:
-        assert result.steps[0].tool == "orders"
+        assert result.action == "orders"
 
 
-@pytest.mark.asyncio
-async def test_moonshot_k26_uses_legacy_token_limit_and_non_thinking_mode(monkeypatch):
+@pytest.mark.parametrize("fallback", [False, True])
+async def test_local_mode_uses_native_schema_and_requires_explicit_cloud_fallback(
+    monkeypatch, fallback
+):
+    monkeypatch.setattr(provider.settings, "OLLAMA_URL", "http://127.0.0.1:11434")
+    monkeypatch.setattr(provider.settings, "LLM_CLOUD_FALLBACK", fallback)
     monkeypatch.setattr(
         provider.settings,
         "LLM_PROVIDERS",
-        json.dumps(
-            [
-                {
-                    "name": "moonshot",
-                    "base_url": "https://api.moonshot.ai/v1",
-                    "model": "kimi-k2.6",
-                    "api_key": "synthetic-test-key",
-                    "reasoning_effort": "low",
-                    "token_limit_field": "max_completion_tokens",
-                }
-            ]
-        ),
+        '[{"base_url":"https://cloud.invalid/v1","model":"x","api_key":"synthetic"}]',
     )
+    seen = []
 
     def serve(request: httpx.Request) -> httpx.Response:
-        body = json.loads(request.content)
-        assert body["max_tokens"] == 900
-        assert body["thinking"] == {"type": "disabled"}
-        assert "reasoning_effort" not in body
-        assert "max_completion_tokens" not in body
-        assert body["response_format"] == {"type": "json_object"}
+        seen.append(request.url.path)
+        body: dict[str, Any] = json.loads(request.content)
+        if request.url.path == "/api/chat":
+            assert body["think"] is False
+            schema = SellerIntent.model_json_schema()
+            assert body["format"]["properties"] == schema["properties"]
+            assert set(body["format"]["required"]) == set(schema["properties"])
+            assert request.headers.get("Authorization") is None
+            return httpx.Response(
+                200,
+                json={"message": {"content": '{"action":"orders","id":"untrusted"}'}},
+            )
         return httpx.Response(
-            200,
-            json={
-                "choices": [
-                    {
-                        "message": {
-                            "role": "assistant",
-                            "content": '{"steps":[{"tool":"orders"}]}',
-                        }
-                    }
-                ],
-            },
+            200, json={"choices": [{"message": {"content": '{"action":"orders"}'}}]}
         )
 
-    client = httpx.AsyncClient
-    monkeypatch.setattr(
-        provider.httpx,
-        "AsyncClient",
-        lambda **kwargs: client(transport=httpx.MockTransport(serve), **kwargs),
+    async with httpx.AsyncClient(transport=httpx.MockTransport(serve)) as client:
+        result = await provider.request_intent(
+            client, "Show recent orders", UserRole.seller
+        )
+    assert seen == (
+        ["/api/chat", "/v1/chat/completions"] if fallback else ["/api/chat"]
     )
-    result = await provider.interpret("List my recent orders.", UserRole.customer, "")
-    assert result is not None and result.steps[0].tool == "orders"
+    assert (result is not None) == fallback
+
+
+def test_price_grounding_preserves_total_and_exclusive_limits():
+    from decimal import Decimal
+
+    from app.assistant.intent import grounded_intent, price_cap
+
+    intent = CustomerIntent(action="search", product="vegan tofu packs", quantity=2)
+    result = grounded_intent(intent, "Show vegan tofu, two packs under ₹100 altogether")
+    assert isinstance(result, CustomerIntent)
+    assert result.dietary_tag == "vegan" and result.product == "tofu"
+    assert result.budget_scope == "total"
+    assert price_cap(result) == Decimal("49.99")
+    result = grounded_intent(intent, "Show tofu, two packs at most ₹100 per package")
+    assert isinstance(result, CustomerIntent)
+    assert result.budget_scope == "per_package" and price_cap(result) == Decimal("100")

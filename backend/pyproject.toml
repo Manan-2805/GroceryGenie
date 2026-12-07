@@ -63,5 +63,6 @@ testpaths = ["tests"]
 markers = [
     "postgres: integration tests using a disposable PostgreSQL database",
     "e2e: end-to-end tests that require running backend/frontend services and browser",
+    "real_voice: browser tests that use installed local speech model weights",
 ]
 addopts = "--ignore=tests/e2e"

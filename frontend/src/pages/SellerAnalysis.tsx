@@ -43,7 +43,7 @@ export function SellerAnalysis() {
           <label className="grid gap-1">
             Group sales by
             <select
-              className="glass-card p-2"
+              className="surface-card p-2"
               value={period}
               onChange={(event) => setPeriod(event.target.value as Period)}
             >
@@ -54,7 +54,7 @@ export function SellerAnalysis() {
             </select>
           </label>
           <a
-            className="rounded-lg bg-accent px-4 py-2 text-white"
+            className="rounded-lg bg-accent px-4 py-2 text-on-accent"
             href={`/api/v1/seller/reports/csv?period=${period}`}
           >
             Download CSV
@@ -87,13 +87,13 @@ export function SellerAnalysis() {
               ['Repeat customers', `${report.repeat_customers} of ${report.unique_customers}`],
               ['Low-stock products', report.low_stock],
             ].map(([name, value]) => (
-              <div className="glass-card p-4" key={name}>
+              <div className="surface-card p-4" key={name}>
                 <dt>{name}</dt>
                 <dd className="text-2xl font-semibold">{value}</dd>
               </div>
             ))}
           </dl>
-          <section className="glass-card space-y-2 p-4">
+          <section className="surface-card space-y-2 p-4">
             <h2 className="text-lg font-semibold">Next week’s simulated sales estimate</h2>
             <p>
               {report.forecast_next_week === null
@@ -102,7 +102,7 @@ export function SellerAnalysis() {
             </p>
             <p className="text-sm">{report.forecast_method}</p>
           </section>
-          <section className="glass-card space-y-2 p-4">
+          <section className="surface-card space-y-2 p-4">
             <h2 className="text-lg font-semibold">Best-selling products</h2>
             {report.best_selling.length === 0 ? (
               <p>No delivered sales yet.</p>
@@ -117,7 +117,7 @@ export function SellerAnalysis() {
             )}
           </section>
           {report.buckets.length > 0 && (
-            <div className="glass-card overflow-x-auto p-4">
+            <div className="surface-card overflow-x-auto p-4">
               <table className="w-full text-left">
                 <caption className="pb-2 text-lg font-semibold">Delivered sales history</caption>
                 <thead>

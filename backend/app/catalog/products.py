@@ -1,9 +1,10 @@
 from decimal import Decimal
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from sqlalchemy import Select, Text, func, literal_column, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +30,27 @@ class FoodFacts(BaseModel):
     allergens: Annotated[list[Label], Field(max_length=30)] | None = None
     nutrition: Annotated[dict[Label, Label], Field(max_length=30)] | None = None
     label_source: Label | None = None
+
+    @field_validator("image_url", check_fields=False)
+    @classmethod
+    def safe_image_url(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        if (
+            value.startswith("/uploads/")
+            and "/" not in value[len("/uploads/") :]
+            and value.endswith(".jpg")
+        ):
+            return value
+        endpoint = urlsplit(value)
+        if (
+            endpoint.scheme == "https"
+            and endpoint.hostname
+            and not endpoint.username
+            and not endpoint.password
+        ):
+            return value
+        raise ValueError("Use a product upload or an HTTPS image URL.")
 
 
 class ProductCreate(FoodFacts):

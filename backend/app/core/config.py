@@ -1,7 +1,9 @@
 import json
+from ipaddress import ip_address
 from pathlib import Path
 from secrets import token_urlsafe
 from typing import Any
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,6 +22,7 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str | None = Field(default=None, repr=False)
     DB_HOST: str | None = None
+    DB_PORT: int = Field(default=5432, ge=1, le=65535)
     DB_USER: str = "postgres"
     DB_NAME: str = "grocergenie"
     POSTGRES_PASSWORD: SecretStr | None = None
@@ -34,7 +37,11 @@ class Settings(BaseSettings):
     ENV_MODE: str = "development"
     LOG_LEVEL: str = "INFO"
     DB_POOL_SIZE: int = Field(default=10, ge=1, le=30)
-    LLM_PROVIDERS: str = ""
+    LLM_PROVIDERS: str = Field(default="", repr=False)
+    OLLAMA_URL: str = ""
+    OLLAMA_MODEL: str = "qwen3:4b-instruct"
+    OLLAMA_TIMEOUT: float = Field(default=12, ge=1, le=25)
+    LLM_CLOUD_FALLBACK: bool = False
 
     MODELS_DIR: Path = BASE_DIR / "models"
     UPLOADS_DIR: Path = BASE_DIR / "uploads"
@@ -56,6 +63,29 @@ class Settings(BaseSettings):
             raise ValueError(
                 "Production requires HTTPS origins and a stable session signing key."
             )
+        if self.OLLAMA_URL:
+            endpoint = urlsplit(self.OLLAMA_URL)
+            try:
+                local_address = ip_address(endpoint.hostname or "")
+            except ValueError:
+                trusted = endpoint.hostname in {"localhost", "host.docker.internal"}
+            else:
+                trusted = local_address.is_loopback or (
+                    local_address.is_private and not local_address.is_unspecified
+                )
+            if (
+                not trusted
+                or endpoint.scheme not in {"http", "https"}
+                or endpoint.username is not None
+                or endpoint.path not in {"", "/"}
+                or endpoint.query
+                or endpoint.fragment
+                or self.OLLAMA_MODEL.endswith("-cloud")
+                or ":" not in self.OLLAMA_MODEL
+            ):
+                raise ValueError(
+                    "Configure Ollama with a trusted local origin and a local model tag."
+                )
         if self.LLM_PROVIDERS:
             providers = json.loads(self.LLM_PROVIDERS)
             if not isinstance(providers, list) or any(
@@ -80,7 +110,7 @@ class Settings(BaseSettings):
             if self.DB_HOST and self.POSTGRES_PASSWORD
             else None,
             host=self.DB_HOST or "127.0.0.1",
-            port=5432,
+            port=self.DB_PORT,
             database=self.DB_NAME,
         )
 

@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
@@ -9,12 +10,15 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
+from app.commerce.cart import change_cart
 from app.commerce.checkout import (
     DeliveryAddress,
     QuoteSnapshot,
     confirm_checkout,
     create_quote,
+    lock_customer,
 )
+from app.commerce.receipts import prior_result, record_result
 from app.core.dependencies import get_current_customer, get_current_seller, get_db
 from app.db.base import utc_now
 from app.db.models.enums import OrderStatus
@@ -371,3 +375,51 @@ async def update_order_status(
     child = await advance_fulfillment(db, seller.id, fulfillment_id, payload.status)
     await db.commit()
     return seller_projection(child, await ratings_for(db, [child.order_id]))
+
+
+class ReorderResponse(BaseModel):
+    added: int
+    unavailable: int
+
+
+@router.post("/{order_id}/reorder", response_model=ReorderResponse)
+async def reorder(
+    order_id: UUID,
+    key: Annotated[UUID, Header(alias="Idempotency-Key")],
+    user: User = Depends(get_current_customer),
+    db: AsyncSession = Depends(get_db),
+) -> ReorderResponse:
+    intent = f"reorder:{order_id}"
+    prior = await prior_result(db, user.id, key, intent, ReorderResponse)
+    if prior is not None:
+        return prior
+    await lock_customer(db, user.id)
+    order = await db.scalar(
+        select(Order.id).where(Order.id == order_id, Order.customer_id == user.id)
+    )
+    if order is None:
+        raise HTTPException(404, "Order not found.")
+    lines = await db.execute(
+        select(OrderItem.product_id, OrderItem.quantity).where(
+            OrderItem.order_id == order_id
+        )
+    )
+    items: dict[UUID, int] = defaultdict(int)
+    result = ReorderResponse(added=0, unavailable=0)
+    for product_id, quantity in lines:
+        if product_id is None:
+            result.unavailable += 1
+        else:
+            items[product_id] += quantity
+    for product_id, quantity in sorted(items.items()):
+        try:
+            await change_cart(db, user.id, product_id, quantity, add=True)
+        except HTTPException as exc:
+            if exc.status_code not in {404, 409}:
+                raise
+            result.unavailable += 1
+        else:
+            result.added += 1
+    record_result(db, user.id, key, intent, result)
+    await db.commit()
+    return result

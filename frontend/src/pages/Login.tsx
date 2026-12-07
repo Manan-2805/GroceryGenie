@@ -1,69 +1,40 @@
-import React from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-export const Login: React.FC = () => {
+import { Brand } from '../components/AppSidebar';
+
+export function Login() {
   const [params] = useSearchParams();
-  const error = params.has('error') ? 'Google sign-in failed. Please try again.' : null;
-  const handleGoogleLogin = () => {
-    window.location.href = '/api/v1/auth/google/login';
-  };
+  const error = params.has('error')
+    ? 'Google sign-in is unavailable. Try again or browse as a guest.'
+    : null;
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center py-20 px-4 bg-app">
-      <div className="glass-card max-w-md w-full p-8 text-center space-y-6">
-        <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight text-accent">GroceryGenie</h1>
-          <p className="text-[10px] font-semibold tracking-wider text-muted uppercase">
-            Voice-First AI Shopping Assistant
+    <main className="sign-in">
+      <div className="sign-in-copy">
+        <Brand to="/" />
+        <div className="space-y-4">
+          <h1>Groceries made easier.</h1>
+          <p className="max-w-sm text-muted">
+            Shop the marketplace, manage your storefront, or build your cart with the text and voice
+            assistant.
           </p>
         </div>
-
-        {error !== null && (
-          <div className="p-3 text-xs bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 rounded-xl border border-red-200 dark:border-red-900 text-left">
+        {error && (
+          <p role="alert" className="text-sm text-[var(--danger)]">
             {error}
-          </div>
-        )}
-
-        <div>
-          <button
-            onClick={handleGoogleLogin}
-            className="group w-full py-3 px-5 bg-surface border border-border hover:border-accent rounded-xl text-xs font-semibold text-heading transition duration-200 flex justify-center items-center gap-3 active:scale-[0.98]"
-          >
-            <svg
-              className="w-4 h-4 group-hover:scale-105 transition duration-200"
-              viewBox="0 0 24 24"
-            >
-              <path
-                fill="#4285F4"
-                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v3.92h6.58c-.28 1.48-1.11 2.74-2.36 3.59v2.98h3.8c2.22-2.05 3.5-5.07 3.5-8.42z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 24c3.24 0 5.97-1.08 7.96-2.91l-3.8-2.98c-1.05.7-2.4 1.12-4.16 1.12-3.2 0-5.91-2.16-6.87-5.07H1.31v3.08C3.29 20.87 7.37 24 12 24z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.13 14.16c-.25-.76-.39-1.57-.39-2.41s.14-1.65.39-2.41V6.26H1.31C.48 7.92 0 9.8 0 11.75s.48 3.83 1.31 5.49l3.82-3.08z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.22 0 12 0 7.37 0 3.29 3.13 1.31 7.21l3.82 3.08c.96-2.91 3.67-5.07 6.87-5.07z"
-              />
-            </svg>
-            <span>Sign in with Google</span>
-          </button>
-        </div>
-
-        <Link to="/items" className="block text-sm font-semibold text-accent">
-          Browse as a guest
-        </Link>
-
-        <div className="border-t border-border/60 pt-4">
-          <p className="text-[9px] text-muted leading-relaxed px-6">
-            Sign in to shop, manage your store, or use the assistant.
           </p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <a href="/api/v1/auth/google/login" className="btn-primary">
+            Sign in with Google <ArrowRight size={16} aria-hidden="true" />
+          </a>
+          <Link to="/items" className="btn-secondary">
+            Browse as a guest
+          </Link>
         </div>
       </div>
-    </div>
+      <div className="market-hero-image" aria-hidden="true" />
+    </main>
   );
-};
+}

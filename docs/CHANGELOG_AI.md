@@ -37,3 +37,15 @@
 
 - Build the Compose database connection from separate runtime fields and keep the password redacted in settings. Alembic and the application share the same connection configuration.
 - Use GitHub Actions repository secrets on pushes when supplied. Other CI runs generate new masked credentials for disposable databases and signing. Scan staged changes with Gitleaks before committing.
+
+## Final release implementation
+
+- Added a narrow backend intent resolver with role-specific schemas, server-owned entity resolution, structured selections, explicit confirmation, and redaction of stored context from provider requests. Preserved local address and preference flows.
+- Added Ollama JSON Schema generation, explicit cloud fallback, pooled bounded requests and live evaluation fixtures. Scoped voice media and playback to turn IDs, added stale-frame rejection, mute and interruption, and preserved local speech execution.
+- Added an opaque content system and optical navigation, rebuilt catalog, sign-in, home and assistant, added accessible dialogs and quantity controls, and refreshed session state after authorization failures.
+- Added ownership-checked, idempotent reorder using current stock and cart prices. Bounded image processing, validated image URLs, escaped spreadsheet formulas, and tied readiness to the current migration head.
+- Centralized local setup, verification, benchmarks and release workflows through Make. Removed obsolete example assets, route metadata, and superseded reports.
+- Replaced assertion-based assistant guards with explicit fallbacks and refreshed the approved nginx runtime pin to restore reproducible container builds.
+- Timed out stalled microphone setup, separated Vite caches across local stacks, and moved private customer and seller routes into lazy-loaded bundles. Improved grounding for explicit budget and dietary constraints and verified the same extraction cases against local and cloud providers.
+- Shortened public catalog database-session lifetimes, measured API traffic with persistent asynchronous clients, reused the CI scanner database, and mounted the existing speech assets read-only in the optional Compose profile.
+- Normalized trailing ASR punctuation on deterministic commands and refreshed PostgreSQL catalog statistics after bulk demo seeding. The voice checks now observe playback completion, listening resumption, and ended microphone tracks.

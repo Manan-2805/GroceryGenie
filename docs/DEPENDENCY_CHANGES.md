@@ -69,3 +69,10 @@ The lockfile refresh applies compatible npm advisory fixes. Node 22.23.5 satisfi
 - The frontend moved from the unprivileged nginx image that pinned 1.30.6-r1 to Alpine 3.24.3 with nginx 1.30.7-r0. This applied the six outstanding nginx fixes. nginx still runs unprivileged on port 8080.
 
 - The pre-commit hook uses Gitleaks from the developer's PATH or the official v8.30.1 Docker image. This adds no Python or Node package to the application. [Gitleaks image](https://github.com/gitleaks/gitleaks/pkgs/container/gitleaks/)
+
+## Final release verification
+
+- nginx changed from Alpine package `1.30.7-r0` to `1.30.8-r2` with approval. Alpine retired the previous revision from its package index, which stopped the frontend runtime image from building.
+- With approval, updated the frontend development toolchain to `eslint 9.39.5`, `@eslint/js 9.39.5`, and `eslint-plugin-react-hooks 7.1.1`. ESLint 9 resolves the vulnerable glob chain and is the newest major supported by the existing React, import, and JSX accessibility plugins. The lockfile includes patched transitive `cross-spawn 7.1.2` and `minimatch 11.0.10`. The frontend runtime dependency versions are unchanged.
+- Updated the backend image’s Wolfi `openssl-4.0-libcrypto` and `openssl-4.0-libssl` packages from `4.0.3-r8` to `4.0.4-r0` under the approved security updates. Trivy identified CVE-2026-107494 and CVE-2026-124709 in both libraries. [Wolfi OpenSSL package](https://github.com/wolfi-dev/os/blob/main/openssl-4.0.yaml)
+- Updated the web image’s Alpine `busybox`, `busybox-binsh`, and `ssl_client` packages from `1.37.0-r31` to `1.37.0-r32` for CVE-2026-140044. Updated `libcrypto3` and `libssl3` from `3.5.9-r0` to `3.5.10-r0` for CVE-2026-107494 and CVE-2026-124709. Verified the exact revisions in Alpine 3.24’s stable repository.

@@ -16,6 +16,10 @@ x-backend: &backend
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8080/api/v1/auth/google/callback}
+    OLLAMA_URL: ${OLLAMA_URL:-}
+    OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b-instruct}
+    OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-12}
+    LLM_CLOUD_FALLBACK: ${LLM_CLOUD_FALLBACK:-false}
     LLM_PROVIDERS: ${LLM_PROVIDERS:-}
     ASR_MODEL: ${ASR_MODEL:-nemo-conformer-aed}
     ASR_SUBDIR: ${ASR_SUBDIR:-canary}

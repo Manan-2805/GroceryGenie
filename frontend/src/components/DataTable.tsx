@@ -84,7 +84,7 @@ export function DataTable<T extends Record<string, unknown>>({
     });
   };
 
-  const handleSortClick: React.MouseEventHandler<HTMLDivElement> = (event) => {
+  const handleSortClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
     const key = event.currentTarget.dataset.sortKey;
     if (typeof key === 'string') {
       handleSort(key);
@@ -147,24 +147,29 @@ export function DataTable<T extends Record<string, unknown>>({
           if (typeof val === 'object' && val !== null) {
             val = JSON.stringify(val);
           }
-          const cleanVal = String(val ?? '').replace(/"/g, '""');
+          const raw = String(val ?? '');
+          const text =
+            typeof val === 'string' && /^[\s]*[=+@-]|^[\t\r\n]/.test(raw) ? `'${raw}` : raw;
+          const cleanVal = text.replace(/"/g, '""');
           return `"${cleanVal}"`;
         })
         .join(',');
     });
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const url = URL.createObjectURL(
+      new Blob([[headers, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' })
+    );
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.href = url;
     link.setAttribute('download', `${exportFileName}_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
-    <div className="w-full flex flex-col glass-card overflow-hidden">
+    <div className="w-full flex flex-col surface-card overflow-hidden">
       <div className="p-4 border-b border-border/60 flex justify-between items-center gap-4 bg-surface/50">
         <span className="text-xs font-medium text-muted">
           Showing {processedData.length} of {data.length} entries
@@ -179,43 +184,55 @@ export function DataTable<T extends Record<string, unknown>>({
         </button>
       </div>
 
-      <div className={`w-full overflow-x-auto overflow-y-auto ${maxHeight}`}>
+      <div
+        className={`w-full overflow-x-auto overflow-y-auto ${maxHeight}`}
+        role="region"
+        aria-label="Table results"
+        tabIndex={0}
+      >
         <table className="w-full text-left border-collapse min-w-[600px]">
           <thead>
             <tr className="bg-surface/80 border-b border-border text-xs font-semibold text-muted uppercase tracking-wider sticky top-0 z-10">
               {columns.map((col) => (
-                <th key={col.key} className="p-4 select-none">
+                <th
+                  key={col.key}
+                  scope="col"
+                  aria-sort={
+                    sortKey === col.key
+                      ? sortDir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : undefined
+                  }
+                  className="p-4 select-none"
+                >
                   <div className="flex flex-col gap-2">
-                    <div
-                      className={`flex items-center gap-1.5 ${
-                        col.sortable === true ? 'cursor-pointer hover:text-heading' : ''
-                      }`}
-                      data-sort-key={col.key}
-                      onClick={col.sortable === true ? handleSortClick : undefined}
-                    >
+                    {col.sortable === true ? (
+                      <button
+                        type="button"
+                        className="flex items-center gap-1.5 text-left hover:text-heading"
+                        data-sort-key={col.key}
+                        onClick={handleSortClick}
+                      >
+                        <span>{col.header}</span>
+                        {sortKey === col.key && sortDir === 'asc' ? (
+                          <ChevronUp size={14} aria-hidden="true" />
+                        ) : (
+                          <ChevronDown size={14} aria-hidden="true" />
+                        )}
+                      </button>
+                    ) : (
                       <span>{col.header}</span>
-                      {col.sortable === true && (
-                        <span className="text-muted">
-                          {sortKey === col.key ? (
-                            sortDir === 'asc' ? (
-                              <ChevronUp size={14} className="text-accent" />
-                            ) : (
-                              <ChevronDown size={14} className="text-accent" />
-                            )
-                          ) : (
-                            <ChevronDown size={14} className="opacity-40" />
-                          )}
-                        </span>
-                      )}
-                    </div>
+                    )}
 
                     {col.filterable === true && (
-                      <div onClick={(event) => event.stopPropagation()}>
+                      <div>
                         {col.filterType === 'select' ? (
                           <select
+                            aria-label={`Filter by ${col.header}`}
                             value={typeof filters[col.key] === 'string' ? filters[col.key] : ''}
                             onChange={(event) => handleFilterChange(col.key, event.target.value)}
-                            className="glass-input w-full px-2 py-1 text-[11px] font-medium text-heading"
+                            className="field-input w-full px-2 py-1 text-[11px] font-medium text-heading"
                           >
                             <option value="">All</option>
                             {(col.filterOptions ?? autoFilterOptions[col.key] ?? []).map(
@@ -229,10 +246,11 @@ export function DataTable<T extends Record<string, unknown>>({
                         ) : (
                           <input
                             type="text"
+                            aria-label={`Filter by ${col.header}`}
                             placeholder="Filter..."
                             value={typeof filters[col.key] === 'string' ? filters[col.key] : ''}
                             onChange={(event) => handleFilterChange(col.key, event.target.value)}
-                            className="glass-input w-full px-2 py-1 text-[11px] font-medium text-heading"
+                            className="field-input w-full px-2 py-1 text-[11px] font-medium text-heading"
                           />
                         )}
                       </div>

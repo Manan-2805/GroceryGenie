@@ -156,7 +156,7 @@ async def test_agent_approval_is_scoped_atomic_and_replayed(sessions, monkeypatc
     buyer, other = customers
     monkeypatch.setattr(runner, "AsyncSessionFactory", sessions)
 
-    async def fake_provider(message, _role, _context):
+    def fixture_multi_line_plan(message, _role):
         return Plan(
             steps=[
                 Cart(
@@ -169,7 +169,7 @@ async def test_agent_approval_is_scoped_atomic_and_replayed(sessions, monkeypatc
             ]
         )
 
-    monkeypatch.setattr(runner, "interpret", fake_provider)
+    monkeypatch.setattr(runner, "fast_plan", fixture_multi_line_plan)
     async with sessions.begin() as db:
         token = create_login_session(db, await db.get(User, buyer))
         other_token = create_login_session(db, await db.get(User, other))

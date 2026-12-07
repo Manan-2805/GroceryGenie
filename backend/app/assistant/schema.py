@@ -5,9 +5,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.addresses import AddressCreate, AddressUpdate
-from app.api.ratings import RatingCreate, ReviewReply
 from app.api.reports import Period
-from app.catalog.products import ProductCreate, ProductUpdate, SearchFilters
+from app.catalog.products import SearchFilters
 from app.db.models.enums import OrderStatus
 
 
@@ -51,17 +50,6 @@ class AddressRemove(Input):
     address_id: UUID
 
 
-class ProductAdd(Input):
-    tool: Literal["create_product"]
-    product: ProductCreate
-
-
-class ProductEdit(Input):
-    tool: Literal["edit_product"]
-    product_id: UUID
-    changes: ProductUpdate
-
-
 class Stock(Input):
     tool: Literal["add_stock"]
     product_id: UUID
@@ -72,17 +60,6 @@ class Fulfill(Input):
     tool: Literal["fulfill"]
     fulfillment_id: UUID
     status: OrderStatus
-
-
-class Rate(Input):
-    tool: Literal["rate"]
-    review: RatingCreate
-
-
-class Reply(Input):
-    tool: Literal["reply"]
-    rating_id: UUID
-    reply: ReviewReply
 
 
 class Report(Input):
@@ -96,7 +73,7 @@ class Preference(Input):
 
 
 class Read(Input):
-    tool: Literal["orders", "inventory", "view_cart", "addresses"]
+    tool: Literal["orders", "inventory", "view_cart", "addresses", "low_stock"]
     pending_only: bool = False
 
 
@@ -107,12 +84,8 @@ Step = Annotated[
     | AddressAdd
     | AddressEdit
     | AddressRemove
-    | ProductAdd
-    | ProductEdit
     | Stock
     | Fulfill
-    | Rate
-    | Reply
     | Report
     | Preference
     | Read,

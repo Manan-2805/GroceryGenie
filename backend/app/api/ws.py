@@ -1,8 +1,9 @@
 import asyncio
-import json
 import logging
+import struct
 from collections.abc import Callable
 from time import perf_counter
+from typing import Any, Literal
 from uuid import UUID
 
 import numpy as np
@@ -85,7 +86,15 @@ class AudioBuffer:
 
 class Control(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    type: str
+    type: Literal[
+        "end_session",
+        "playback_complete",
+        "interrupt",
+        "free_input",
+        "option_response",
+        "permission_response",
+    ]
+    turn_id: int = Field(ge=0, le=2**32 - 1)
     text: str = Field(default="", max_length=500)
     selected: str = Field(default="", max_length=500)
     confirmation_id: UUID | None = None
@@ -117,55 +126,83 @@ async def voice(websocket: WebSocket) -> None:
     await _connections.acquire()
     active: asyncio.Task[None] | None = None
     audio = AudioBuffer()
-    listening = False
+    phase = "listening"
+    turn_id = 0
 
-    async def speak(message: str) -> None:
+    async def emit(event: dict[str, Any], current: int) -> None:
+        if current == turn_id:
+            await websocket.send_json(event | {"turn_id": current})
+
+    async def next_listen(event: str) -> None:
+        nonlocal phase, audio
+        phase = "listening"
+        audio = AudioBuffer()
+        await emit({"type": event}, turn_id)
+
+    async def speak(message: str, current: int) -> None:
+        nonlocal phase
+
         def render() -> tuple[bytes, int]:
             rate = get_piper_voice().config.sample_rate
-            return synthesize_text_to_pcm(message[:1400]), rate
+            return synthesize_text_to_pcm(message[:900]), rate
 
         pcm, rate = await speech_compute(render)
-        await websocket.send_json({"type": "audio_format", "sample_rate": rate})
+        await emit({"type": "audio_format", "sample_rate": rate}, current)
+        header = struct.pack("<I", current)
         for offset in range(0, len(pcm), 32768):
-            await websocket.send_bytes(pcm[offset : offset + 32768])
-        await websocket.send_json({"type": "playback_ended"})
+            if current != turn_id:
+                return
+            await websocket.send_bytes(header + pcm[offset : offset + 32768])
+        phase = "playing"
+        await emit({"type": "playback_ended"}, current)
 
     async def turn(
+        current: int,
         *,
         pcm: bytes | None = None,
         message: str = "",
         confirmation_id: UUID | None = None,
         approved: bool | None = None,
     ) -> None:
-        nonlocal listening
         try:
             if pcm is not None:
                 started = perf_counter()
-                await websocket.send_json({"type": "status", "status": "transcribing"})
+                await emit({"type": "status", "status": "transcribing"}, current)
                 message = (await speech_compute(lambda: transcribe_pcm_chunk(pcm)))[
                     :500
-                ]
-                await websocket.send_json(
+                ].strip()
+                await emit(
                     {
                         "type": "partial_transcript",
                         "text": message,
                         "timing": perf_counter() - started,
-                    }
+                    },
+                    current,
                 )
                 if not message:
                     fallback = "I did not catch that. Try again."
-                    await websocket.send_json({"type": "response", "text": fallback})
-                    await speak(fallback)
+                    await emit({"type": "response", "text": fallback}, current)
+                    await speak(fallback, current)
                     return
-            await websocket.send_json({"type": "status", "status": "thinking"})
+            await emit({"type": "status", "status": "thinking"}, current)
             result = await run_turn(
                 session_id, user_id, token, message, confirmation_id, approved
             )
-            await websocket.send_json(result.event())
-            await speak(result.text)
+            await emit(result.event(), current)
+            await speak(result.text, current)
         except HTTPException as exc:
-            await websocket.send_json({"type": "response", "text": str(exc.detail)})
-            listening = True
+            if exc.status_code == 401:
+                await emit(
+                    {
+                        "type": "voice_error",
+                        "text": "Your session expired. Sign in again.",
+                    },
+                    current,
+                )
+                await websocket.close(code=1008)
+            else:
+                await emit({"type": "response", "text": str(exc.detail)}, current)
+                await next_listen("listening")
         except (
             TimeoutError,
             OSError,
@@ -174,76 +211,79 @@ async def voice(websocket: WebSocket) -> None:
             SQLAlchemyError,
         ) as exc:
             logger.warning("voice_turn_failed type=%s", type(exc).__name__)
-            await websocket.send_json(
+            await emit(
                 {
                     "type": "voice_error",
-                    "text": "Speech processing is unavailable. You can continue in text mode.",
-                }
-            )
-            await websocket.close(code=1011)
-
-    async def greet() -> None:
-        try:
-            await speak("Hi! I'm GroceryGenie. How can I help you today?")
-        except (TimeoutError, OSError, ValueError, RuntimeError) as exc:
-            logger.warning("voice_greeting_failed type=%s", type(exc).__name__)
-            await websocket.send_json(
-                {
-                    "type": "voice_error",
-                    "text": "Voice models are unavailable. Use Text Mode.",
-                }
+                    "text": "Speech processing is unavailable. Continue in Text Mode.",
+                },
+                current,
             )
             await websocket.close(code=1011)
 
     try:
         await websocket.accept()
-        await websocket.send_json(
-            {"type": "session_started", "session_id": str(session_id)}
-        )
-        active = asyncio.create_task(greet())
+        await emit({"type": "session_started", "session_id": str(session_id)}, turn_id)
+        if not settings.voice_assets_present:
+            await emit(
+                {"type": "voice_error", "text": "Local speech models are unavailable."},
+                turn_id,
+            )
+            await websocket.close(code=1011)
+            return
+        await next_listen("listening")
         async with asyncio.timeout(1800):
             while True:
                 frame = await websocket.receive()
                 if frame["type"] == "websocket.disconnect":
                     break
                 binary = frame.get("bytes")
-                if listening and binary is not None:
-                    pcm = audio.receive(binary)
-                    if pcm:
-                        listening = False
-                        active = asyncio.create_task(turn(pcm=pcm))
+                if binary is not None:
+                    if (
+                        phase == "listening"
+                        and 4 < len(binary) <= 8196
+                        and struct.unpack_from("<I", binary)[0] == turn_id
+                    ):
+                        pcm = audio.receive(binary[4:])
+                        if pcm:
+                            phase = "processing"
+                            turn_id += 1
+                            active = asyncio.create_task(turn(turn_id, pcm=pcm))
+                    continue
                 raw = frame.get("text")
                 if not raw or len(raw) > 4096:
                     continue
                 try:
-                    control = Control.model_validate(json.loads(raw))
-                except (ValueError, ValidationError):
+                    control = Control.model_validate_json(raw)
+                except ValidationError:
                     continue
                 if control.type == "end_session":
                     break
-                if control.type == "playback_complete":
-                    listening = True
-                if control.type == "interrupt":
+                if control.turn_id != turn_id:
+                    continue
+                if control.type == "playback_complete" and phase == "playing":
+                    await next_listen("listening")
+                elif control.type == "interrupt":
+                    turn_id += 1
                     if active and not active.done():
                         active.cancel()
                         await asyncio.gather(active, return_exceptions=True)
-                    listening = True
-                    audio = AudioBuffer()
-                    await websocket.send_json({"type": "stop_playback"})
-                if control.type in {
-                    "free_input",
-                    "option_response",
-                    "permission_response",
-                } and (active is None or active.done()):
+                    await next_listen("stop_playback")
+                elif (
+                    control.type
+                    in {"free_input", "option_response", "permission_response"}
+                    and phase == "listening"
+                ):
                     message = (control.text or control.selected).strip()
                     if control.type == "permission_response":
                         if control.confirmation_id is None or control.approved is None:
                             continue
                         message = "Confirm" if control.approved else "Cancel"
                     if message:
-                        listening = False
+                        phase = "processing"
+                        turn_id += 1
                         active = asyncio.create_task(
                             turn(
+                                turn_id,
                                 message=message,
                                 confirmation_id=control.confirmation_id,
                                 approved=control.approved,
@@ -253,6 +293,8 @@ async def voice(websocket: WebSocket) -> None:
         pass
     finally:
         if active is not None:
-            active.cancel()
+            # A thread already inside ASR/TTS keeps its compute slot until it exits.
+            if not active.done():
+                active.cancel()
             await asyncio.gather(active, return_exceptions=True)
         _connections.release()

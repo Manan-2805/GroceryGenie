@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.addresses import add_address, modify_address, owned_address, remove_address
 from app.api.orders import advance_fulfillment
-from app.api.ratings import add_rating, reply_to_rating
 from app.api.reports import seller_report
 from app.assistant.schema import (
     AddressAdd,
@@ -17,22 +16,16 @@ from app.assistant.schema import (
     Checkout,
     Fulfill,
     Preference,
-    ProductAdd,
-    ProductEdit,
-    Rate,
     Read,
-    Reply,
     Report,
     Search,
     Step,
     Stock,
 )
 from app.catalog.products import (
-    create_product,
     increase_stock,
     search_products,
     seller_product,
-    write_product,
 )
 from app.commerce.cart import change_cart
 from app.commerce.checkout import (
@@ -51,13 +44,15 @@ from app.db.models.product import Product
 from app.db.models.user import User
 
 READS = (Search, Read, Report)
-SELLER = (ProductAdd, ProductEdit, Stock, Fulfill, Report, Reply)
-CUSTOMER = (AddressAdd, AddressEdit, AddressRemove, Checkout, Cart, Rate)
+SELLER = (Stock, Fulfill, Report)
+CUSTOMER = (AddressAdd, AddressEdit, AddressRemove, Checkout, Cart)
 
 
 def authorize(user: User, step: Step) -> None:
     if (
-        isinstance(step, SELLER) or isinstance(step, Read) and step.tool == "inventory"
+        isinstance(step, SELLER)
+        or isinstance(step, Read)
+        and step.tool in {"inventory", "low_stock"}
     ) and user.role != UserRole.seller:
         raise HTTPException(403, "Switch to seller mode to do that.")
     if (
@@ -74,11 +69,29 @@ async def read(
     authorize(user, step)
     if isinstance(step, Search):
         products = await search_products(db, step.filters, limit=6)
+        sellers = (
+            dict(
+                (
+                    await db.execute(
+                        select(User.id, User.name).where(
+                            User.id.in_({p.seller_id for p in products})
+                        )
+                    )
+                )
+                .tuples()
+                .all()
+            )
+            if products
+            else {}
+        )
         records: list[dict[str, Any]] = [
             {
                 "id": str(p.id),
                 "name": p.name,
+                "kind": "product",
                 "brand": p.brand,
+                "image_url": p.image_url,
+                "seller": sellers.get(p.seller_id),
                 "price": str(p.price),
                 "package": p.package,
                 "stock": p.stock,
@@ -89,15 +102,10 @@ async def read(
             }
             for p in products
         ]
-        results = [
-            f"{p.name} ({p.package}) — ₹{p.price}, {p.stock} available. "
-            f"Dietary labels: {', '.join(p.dietary_tags or []) or 'unavailable'}. "
-            f"Allergen information: {', '.join(p.allergens) if p.allergens else 'see product label' if p.allergens == [] else 'unavailable'}."
-            for p in products
-        ]
-        return "\n".join(
-            results
-        ) or "No products match those filters. Try relaxing a filter.", records
+        if not products:
+            return "No products match those filters. Try relaxing a filter.", records
+        names = ", ".join(product.name for product in products)
+        return f"Found {len(products)} matching packages: {names}.", records
     if isinstance(step, Report):
         report = await seller_report(db, user.id, step.period)
         return (
@@ -132,17 +140,19 @@ async def read(
         return "\n".join(
             r["name"] for r in records
         ) or "You have no saved addresses.", records
-    if step.tool == "inventory":
+    if step.tool in {"inventory", "low_stock"}:
+        scope = Product.seller_id == user.id
+        if step.tool == "low_stock":
+            scope &= Product.is_active.is_(True) & (Product.stock <= 10)
         items = await db.scalars(
-            select(Product)
-            .where(Product.seller_id == user.id)
-            .order_by(Product.stock, Product.id)
-            .limit(15)
+            select(Product).where(scope).order_by(Product.stock, Product.id).limit(15)
         )
         records = [{"id": str(p.id), "name": p.name, "stock": p.stock} for p in items]
-        return "\n".join(
-            f"{r['name']} — {r['stock']} available" for r in records
-        ) or "Your shop has no products.", records
+        return "\n".join(f"{r['name']} — {r['stock']} available" for r in records) or (
+            "No active products are low on stock."
+            if step.tool == "low_stock"
+            else "Your shop has no products."
+        ), records
     if user.role == UserRole.seller:
         scope = Fulfillment.seller_id == user.id
         if step.pending_only:
@@ -232,14 +242,6 @@ async def mutate(
         return (
             f"Stock for {product.name}: {before} → {product.stock} (+{step.quantity})."
         )
-    if isinstance(step, ProductEdit):
-        product = await seller_product(db, user.id, step.product_id)
-        product_name = product.name
-        write_product(product, step.changes)
-        return f"Update {product_name}: {step.changes.model_dump_json(exclude_unset=True, exclude={'expected_stock'})}."
-    if isinstance(step, ProductAdd):
-        db.add(create_product(user.id, step.product))
-        return f"Create product {step.product.model_dump_json()}."
     if isinstance(step, Fulfill):
         await advance_fulfillment(db, user.id, step.fulfillment_id, step.status)
         return f"Fulfillment {str(step.fulfillment_id)[:8]} → {step.status.value.replace('_', ' ')}."
@@ -256,12 +258,6 @@ async def mutate(
         summary = DeliveryAddress.model_validate(address).model_dump_json()
         await remove_address(db, user.id, step.address_id)
         return f"Remove saved address {summary}."
-    if isinstance(step, Rate):
-        await add_rating(db, user.id, step.review)
-        return f"Submit review {step.review.model_dump_json()}."
-    if isinstance(step, Reply):
-        await reply_to_rating(db, user.id, step.rating_id, step.reply)
-        return f"Reply to review {str(step.rating_id)[:8]}: {step.reply.reply}"
     if isinstance(step, Preference) and explicit_memory:
         db.add(PersistentFact(user_id=user.id, fact_text=step.value))
         return f"Save preference: {step.value}."

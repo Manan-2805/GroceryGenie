@@ -1,4 +1,4 @@
-import React from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 type CustomDialogProps = {
   isOpen: boolean;
@@ -9,41 +9,58 @@ type CustomDialogProps = {
   onClose: () => void;
 };
 
-export const CustomDialog: React.FC<CustomDialogProps> = ({
+export function CustomDialog({
   isOpen,
   title,
   message,
   isConfirm = false,
   onConfirm,
   onClose,
-}) => {
-  if (!isOpen) return null;
+}: CustomDialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const contentId = useId();
+
+  useEffect(() => {
+    const node = dialog.current;
+    if (isOpen && node && !node.open) node.showModal();
+    if (!isOpen && node?.open === true) node.close();
+  }, [isOpen]);
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 backdrop-blur-sm">
-      <div className="glass-card p-6 max-w-sm w-full mx-4 space-y-4 text-left">
-        <div className="space-y-1">
-          <h3 className="font-semibold text-base text-heading">{title}</h3>
-          <p className="text-xs text-muted leading-relaxed">{message}</p>
-        </div>
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-border/60">
-          {isConfirm && (
-            <button
-              onClick={() => {
-                if (onConfirm) onConfirm();
-                onClose();
-              }}
-              className="px-4 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition-all"
-            >
-              Confirm
-            </button>
-          )}
-          <button onClick={onClose} className="btn-secondary py-1.5 px-4">
-            {isConfirm ? 'Cancel' : 'OK'}
+    <dialog
+      ref={dialog}
+      className="dialog-surface"
+      aria-labelledby={titleId}
+      aria-describedby={contentId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 className="font-semibold text-lg text-heading" id={titleId}>
+        {title}
+      </h2>
+      <p className="mt-2 text-sm text-muted" id={contentId}>
+        {message}
+      </p>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onClose} className="btn-secondary">
+          {isConfirm ? 'Cancel' : 'OK'}
+        </button>
+        {isConfirm && (
+          <button
+            type="button"
+            className="btn-danger"
+            onClick={() => {
+              onConfirm?.();
+              onClose();
+            }}
+          >
+            Confirm
           </button>
-        </div>
+        )}
       </div>
-    </div>
+    </dialog>
   );
-};
+}
