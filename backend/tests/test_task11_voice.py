@@ -1,25 +1,39 @@
 import asyncio
 from threading import Event
 
+import numpy as np
 import pytest
 
-from app.api.ws import PREROLL_BYTES, TRAILING_BYTES, AudioBuffer, speech_compute
+from app.api.ws import speech_compute
+from app.services.voice.vad import (
+    FRAME_BYTES,
+    PREROLL_BYTES,
+    TRAILING_BYTES,
+    AudioBuffer,
+)
+
+
+def pulse(amplitude: int = 800) -> bytes:
+    samples = np.arange(FRAME_BYTES // 2)
+    return (
+        (amplitude * np.sin(2 * np.pi * 450 * samples / 16000)).astype("<i2").tobytes()
+    )
 
 
 def test_voice_detector_requires_speech_then_silence():
     buffer = AudioBuffer()
-    silence = b"\0\0" * 1024
-    speech = b"\x00\x03" * 1024
-    for _ in range(20):
+    silence = bytes(FRAME_BYTES)
+    speech = pulse(320)
+    for _ in range(25):
         assert buffer.receive(silence) is None
     assert not buffer.data
 
     for _ in range(8):
         assert buffer.receive(speech) is None
 
-    results = [buffer.receive(silence) for _ in range(12)]
+    results = [buffer.receive(silence) for _ in range(32)]
     assert [sample for sample in results if sample] == [
-        bytes(PREROLL_BYTES) + speech * 8 + bytes(TRAILING_BYTES)
+        bytes(PREROLL_BYTES - 2 * FRAME_BYTES) + speech * 8 + bytes(TRAILING_BYTES)
     ]
     assert not buffer.data
 
@@ -28,8 +42,8 @@ def test_voice_detector_bounds_frames_and_utterance():
     buffer = AudioBuffer()
     assert buffer.receive(b"x" * 9000) is None
     assert buffer.receive(b"x") is None
-    speech = b"\xff\x03" * 2048
-    results = [buffer.receive(speech) for _ in range(125)]
+    speech = pulse() * 6
+    results = [buffer.receive(speech) for _ in range(130)]
     assert len([sample for sample in results if sample]) == 1
     assert len(buffer.data) < 15 * 32_000
 
@@ -61,3 +75,15 @@ async def test_cancelled_waiter_retains_compute_capacity_until_engine_stops():
     finally:
         release.set()
     assert await next_task == 42
+
+
+def test_voice_detector_ignores_noise_and_bridges_a_natural_pause():
+    rng = np.random.default_rng(15)
+    buffer = AudioBuffer()
+    for _ in range(60):
+        noise = rng.normal(0, 280, FRAME_BYTES // 2).astype("<i2").tobytes()
+        assert buffer.receive(noise) is None
+    assert not buffer.data
+    for frame in [pulse(1500)] * 8 + [bytes(FRAME_BYTES)] * 12 + [pulse(1500)] * 8:
+        assert buffer.receive(frame) is None
+    assert any(buffer.receive(bytes(FRAME_BYTES)) for _ in range(30))

@@ -457,11 +457,8 @@ async def test_voice_transport_sessions_share_scope_and_wait_for_playback_ack(
     )
     monkeypatch.setattr(ws, "AsyncSessionFactory", sessions)
     monkeypatch.setattr(
-        ws,
-        "get_piper_voice",
-        lambda: SimpleNamespace(config=SimpleNamespace(sample_rate=22050)),
+        ws, "stream_pcm", lambda _: iter(((22050, bytes(160)), (22050, bytes(80))))
     )
-    monkeypatch.setattr(ws, "synthesize_text_to_pcm", lambda _: b"\x00\x00" * 80)
     monkeypatch.setattr(ws, "transcribe_pcm_chunk", lambda _: "show my orders")
     monkeypatch.setattr(runner, "AsyncSessionFactory", sessions)
     async with sessions.begin() as db:
@@ -516,7 +513,11 @@ async def test_voice_transport_sessions_share_scope_and_wait_for_playback_ack(
         connection = await local.events.get()
         assert connection["type"] == "session_started"
         assert (await local.events.get()) == {"type": "listening", "turn_id": 0}
-        for pcm in [b"\x00\x05" * 1024] * 8 + [b"\x00\x00" * 1024] * 12:
+        import numpy as np
+
+        index = np.arange(1024)
+        pulse = (1500 * np.sin(2 * np.pi * 450 * index / 16000)).astype("<i2").tobytes()
+        for pcm in [pulse] * 8 + [bytes(2048)] * 12:
             await local.inbox.put(
                 {"type": "websocket.receive", "bytes": struct.pack("<I", 0) + pcm}
             )
@@ -529,7 +530,8 @@ async def test_voice_transport_sessions_share_scope_and_wait_for_playback_ack(
         assert (await local.events.get())["status"] == "thinking"
         assert (await local.events.get())["text"] == "No orders found."
         assert (await local.events.get())["sample_rate"] == 22050
-        assert (await local.events.get())[:4] == struct.pack("<I", 1)
+        assert await local.events.get() == struct.pack("<I", 1) + bytes(160)
+        assert await local.events.get() == struct.pack("<I", 1) + bytes(80)
         assert (await local.events.get()) == {"type": "playback_ended", "turn_id": 1}
         await local.control("playback_complete", 0)
         await local.control("playback_complete", 1)

@@ -18,6 +18,7 @@ type VoiceConnection = {
   worklet: AudioWorkletNode | null;
   socket: WebSocket | null;
   sampleRate: number;
+  audioTurn: number | null;
   turn: number;
   interrupting: boolean;
   muted: boolean;
@@ -54,6 +55,7 @@ function stopAudio(connection: VoiceConnection) {
   });
   connection.sources.clear();
   connection.audioEnd = 0;
+  connection.audioTurn = null;
   connection.playbackComplete = false;
 }
 
@@ -113,6 +115,7 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
       worklet: null,
       socket: null,
       sampleRate: 16000,
+      audioTurn: null,
       turn: 0,
       interrupting: false,
       muted: false,
@@ -187,18 +190,28 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
         if (data instanceof ArrayBuffer) {
           if (
             connection.interrupting ||
+            connection.audioTurn !== connection.turn ||
+            data.byteLength > 8196 ||
             data.byteLength <= 4 ||
             data.byteLength % 2 !== 0 ||
             new DataView(data).getUint32(0, true) !== connection.turn
           )
             return;
+          if (connection.audioEnd - connection.audio.currentTime > 3) {
+            setError('Audio playback could not keep up. Start the voice session again.');
+            disconnect('disconnected');
+            return;
+          }
           const pcm = new Int16Array(data, 4);
           const buffer = connection.audio.createBuffer(1, pcm.length, connection.sampleRate);
           buffer.getChannelData(0).set(Float32Array.from(pcm, (sample) => sample / 32768));
           const playback = connection.audio.createBufferSource();
           playback.buffer = buffer;
           playback.connect(connection.audio.destination);
-          const start = Math.max(connection.audio.currentTime + 0.015, connection.audioEnd);
+          const start =
+            connection.audioEnd > connection.audio.currentTime
+              ? connection.audioEnd
+              : connection.audio.currentTime + 0.035;
           connection.audioEnd = start + buffer.duration;
           connection.sources.add(playback);
           playback.onended = () => {
@@ -249,6 +262,7 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
               frame.sample_rate <= 48000
             ) {
               connection.sampleRate = frame.sample_rate;
+              connection.audioTurn = frame.turn_id;
             }
             break;
           case 'playback_ended':

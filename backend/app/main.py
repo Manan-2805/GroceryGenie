@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from collections.abc import AsyncGenerator
@@ -22,10 +23,13 @@ from app.api.ratings import router as ratings_router
 from app.api.reports import router as reports_router
 from app.api.users import router as users_router
 from app.api.ws import router as ws_router
-from app.assistant.provider import available, provider_session
+from app.api.ws import speech_compute
+from app.assistant.provider import available, prewarm_ollama, provider_session
 from app.core.config import BASE_DIR, UPLOADS_DIR, settings
 from app.db.base import AsyncSessionFactory, engine
 from app.middleware.error_handler import ErrorHandlerMiddleware
+from app.services.voice.asr import configured_asr
+from app.services.voice.tts import get_piper_voice
 
 # Configure logging
 logging.basicConfig(level=settings.LOG_LEVEL)
@@ -39,7 +43,28 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     # Models and cloud providers must never block the core app from booting.
     try:
         async with provider_session():
-            yield
+
+            async def prewarm_speech() -> None:
+                try:
+                    await speech_compute(configured_asr)
+                    await speech_compute(get_piper_voice)
+                except (OSError, RuntimeError, ValueError, TimeoutError) as exc:
+                    logger.info(
+                        "voice_prewarm_unavailable failure=%s", type(exc).__name__
+                    )
+
+            jobs = []
+            if settings.OLLAMA_PREWARM:
+                jobs.append(asyncio.create_task(prewarm_ollama()))
+            if settings.SPEECH_PREWARM and settings.voice_assets_present:
+                jobs.append(asyncio.create_task(prewarm_speech()))
+            try:
+                yield
+            finally:
+                for job in jobs:
+                    job.cancel()
+                if jobs:
+                    await asyncio.gather(*jobs, return_exceptions=True)
     finally:
         await engine.dispose()
 
