@@ -169,7 +169,7 @@ async def test_agent_approval_is_scoped_atomic_and_replayed(sessions, monkeypatc
             ]
         )
 
-    monkeypatch.setattr(runner, "fast_plan", fixture_multi_line_plan)
+    monkeypatch.setattr(runner, "deterministic", fixture_multi_line_plan)
     async with sessions.begin() as db:
         token = create_login_session(db, await db.get(User, buyer))
         other_token = create_login_session(db, await db.get(User, other))

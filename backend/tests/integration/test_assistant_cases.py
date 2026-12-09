@@ -165,3 +165,117 @@ async def test_low_stock_and_resolution_choices_never_cross_seller(
             select(Product.seller_id).where(Product.id.in_(products.values()))
         )
         assert set(sellers) == {user}
+
+
+async def test_context_reorder_fulfillment_and_mode_isolation(sessions, monkeypatch):
+    from app.db.models.enums import OrderStatus
+    from app.db.models.fulfillment import Fulfillment
+
+    monkeypatch.setattr(runner, "AsyncSessionFactory", sessions)
+    monkeypatch.setattr(evaluate, "AsyncSessionFactory", sessions)
+    seller, products = await evaluate.catalog()
+    buyer, token, conversation = await evaluate.begin_case(
+        UserRole.customer, "checkout", seller, products
+    )
+
+    async def ask(message):
+        return await runner.run_turn(conversation, buyer, token, message)
+
+    assert (
+        await ask("Find the cheapest available butter and show its details")
+    ).records
+    assert (await ask("Only show vegetarian ones")).records
+    assert (await ask("Change my budget to 200 rupees")).records
+    assert "No products" in (await ask("Find something cheaper")).text
+    assert (await ask("Find dairy products")).records
+    assert "Ingredients" in (await ask("What about the first option?")).text
+    assert (await ask("Add the second one")).confirmation_id
+    assert (await ask("Make it three")).confirmation_id
+    assert (await ask("Cancel that")).text.startswith("Cancelled")
+    assert (await ask("Show my cart and then help me checkout")).confirmation_id
+    assert (await ask("Confirm")).text.startswith("Placed simulated order")
+    assert (await ask("Show my orders")).records
+    assert (await ask("Reorder the first order")).confirmation_id
+    assert (await ask("Confirm")).text.startswith("Completed.")
+    assert await evaluate.verify_turn(
+        await ask("Show my cart total"), "cart=2", buyer, products
+    )
+
+    seller_user, seller_token, seller_chat = await evaluate.begin_case(
+        UserRole.seller, "seller", seller, products
+    )
+
+    async def merchant(message):
+        return await runner.run_turn(seller_chat, seller_user, seller_token, message)
+
+    assert (
+        "Which fulfillment"
+        in (await merchant("Mark the first fulfillment as packed")).text
+    )
+    assert (await merchant("Mark the first fulfillment as packed")).confirmation_id
+    assert (await merchant("Confirm")).text.startswith("Completed.")
+    async with sessions.begin() as db:
+        child = await db.scalar(
+            select(Fulfillment).where(Fulfillment.seller_id == seller)
+        )
+        assert child is not None and child.status == OrderStatus.packed
+        account = await db.get_one(User, buyer)
+        account.role = UserRole.seller
+        account.mode_version += 1
+    assert (
+        "Which fulfillment"
+        in (await ask("Mark the first fulfillment as delivered")).text
+    )
+    assert (await merchant("Show products with low stock")).records
+    assert (await merchant("Restock the first by 20")).confirmation_id
+    assert (await merchant("Start over")).text.startswith("Started over.")
+    assert (
+        "replaced" in (await merchant("Confirm")).text
+        or not (await merchant("Confirm")).confirmation_id
+    )
+
+
+async def test_multi_cart_and_fuzzy_match_require_exact_confirmation(
+    sessions, monkeypatch
+):
+    monkeypatch.setattr(runner, "AsyncSessionFactory", sessions)
+    monkeypatch.setattr(evaluate, "AsyncSessionFactory", sessions)
+    seller, products = await evaluate.catalog()
+    async with sessions.begin() as db:
+        db.add(
+            Product(
+                seller_id=seller,
+                name="Chocolate",
+                brand="Demo",
+                category="Pantry",
+                price=30,
+                stock=9,
+                package="1 bag",
+                description="Chocolate",
+            )
+        )
+    buyer, token, conversation = await evaluate.begin_case(
+        UserRole.customer, "empty", seller, products
+    )
+
+    async def ask(message):
+        return await runner.run_turn(conversation, buyer, token, message)
+
+    result = await ask("Add two butter and one milk to my cart")
+    assert result.confirmation_id
+    assert await evaluate.verify_turn(result, "cart=0", buyer, products)
+    assert (await ask("Confirm")).text.startswith("Completed.")
+    assert await evaluate.verify_turn(result, "cart=3", buyer, products)
+    result = await ask("Add milk and bananas to my cart")
+    assert not result.confirmation_id
+    assert await evaluate.verify_turn(result, "cart=3", buyer, products)
+    assert "similar" in (await ask("Find choclate")).text
+    assert (await ask("Add choclate to my cart")).choices
+    assert (await ask("Add the first one")).confirmation_id
+    assert (await ask("Confirm")).text.startswith("Completed.")
+    assert "Chocolate" in (await ask("What did I just add?")).text
+    assert (await ask("Remember my usual budget is 75 rupees")).confirmation_id
+    assert (await ask("Confirm")).text.startswith("Completed.")
+    assert "75 rupees" in (await ask("Show my saved preferences")).text
+    assert (await ask("Find products using my preferences")).records
+    assert (await ask("Find rice up to 100 rupees")).records

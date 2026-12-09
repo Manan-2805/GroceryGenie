@@ -1,8 +1,9 @@
 import asyncio
+import logging
 import re
 import unicodedata
-from datetime import timedelta
-from decimal import Decimal
+from datetime import datetime, timedelta
+from time import perf_counter
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -12,23 +13,44 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assistant import operations
-from app.assistant.intent import fast_intent, resolve_intent, resume_intent
-from app.assistant.local import LocalPlan, address_plan, shopping_plan
-from app.assistant.provider import admit_model_turn, interpret
-from app.assistant.schema import Checkout, Plan, Preference, Search, Step
-from app.catalog.products import SearchFilters
+from app.assistant.context import (
+    DRAFT_TTL,
+    ConversationContext,
+    Reference,
+    contextual_plan,
+)
+from app.assistant.intent import (
+    CustomerIntent,
+    Intent,
+    SellerIntent,
+    price_cap,
+    resolve_intent,
+    resume_intent,
+    search_step,
+)
+from app.assistant.local import LocalPlan, address_plan, preference_plan
+from app.assistant.provider import PRIVATE_TEXT, admit_model_turn, interpret
+from app.assistant.routing import deterministic, normalize
+from app.assistant.schema import (
+    Cart,
+    Checkout,
+    Plan,
+    ProductDetails,
+    Read,
+    Reorder,
+    Search,
+    Step,
+)
 from app.core.security import authenticated_user
 from app.db.base import AsyncSessionFactory, utc_now
 from app.db.models.enums import ChatMode, UserRole
 from app.db.models.session import AgentApproval, ChatSession
 from app.db.models.user import User
 
+logger = logging.getLogger(__name__)
+
 YES = {"yes", "yes proceed", "confirm", "approve", "go ahead"}
-PRIVATE_TEXT = re.compile(
-    r"\b(address|street|road|avenue|lane|apt|apartment|postal code|zip code|pincode|password|secret|preference|remember|deliver to|ship to)\b|\b\d{6,}\b|@",
-    re.I,
-)
-NO = {"no", "cancel", "decline"}
+NO = {"no", "cancel", "decline", "cancel that"}
 
 
 class Turn(BaseModel):
@@ -38,6 +60,8 @@ class Turn(BaseModel):
     choices: list[tuple[str, str]] = Field(default_factory=list)
     local_address_draft: dict[str, str] | None = Field(default=None, exclude=True)
     private_input: bool = Field(default=False, exclude=True)
+    route: str = Field(default="deterministic", exclude=True)
+    context: ConversationContext | None = Field(default=None, exclude=True)
 
     def event(self) -> dict[str, Any]:
         if self.confirmation_id:
@@ -61,6 +85,7 @@ class Proposal(BaseModel):
     summaries: list[str]
     checkout_quote: UUID | None = None
     explicit_memory: bool = False
+    cart_version: int | None = None
 
 
 async def owned_conversation(
@@ -89,90 +114,57 @@ async def open_conversation(
 
 
 def fast_plan(message: str, role: UserRole) -> Plan | None:
-    normalized = message.strip(" .?!,;:").lower()
-    reads = {
-        "show my orders": "orders",
-        "my orders": "orders",
-        "show my pending orders": "orders",
-        "show my cart": "view_cart",
-        "my cart": "view_cart",
-        "show my addresses": "addresses",
-        "my addresses": "addresses",
-        "show inventory": "inventory",
-        "show low stock": "low_stock",
-    }
-    if normalized in reads:
-        return Plan.model_validate(
-            {
-                "steps": [
-                    {"tool": reads[normalized], "pending_only": "pending" in normalized}
-                ]
-            }
-        )
-    memory = re.fullmatch(
-        r"remember (?:that )?(.{1,200})", message, flags=re.IGNORECASE
-    )
-    if memory:
-        return Plan(steps=[Preference(tool="remember", value=memory[1])])
-    if role == UserRole.customer:
-        if normalized in {"show dairy products", "find dairy products"}:
-            return Plan(
-                steps=[
-                    Search(
-                        tool="search",
-                        filters=SearchFilters(
-                            category="Dairy & Eggs", stock_quantity=1
-                        ),
-                    )
-                ]
-            )
-        if normalized in {"show vegetarian products", "find vegetarian products"}:
-            return Plan(
-                steps=[
-                    Search(
-                        tool="search",
-                        filters=SearchFilters(
-                            dietary_tag="vegetarian", stock_quantity=1
-                        ),
-                    )
-                ]
-            )
-        search = re.fullmatch(
-            r"(?:(?:find|search for|show) (?:me )?)?(?:(cheap|cheapest|available) )?([a-z][a-z -]{0,45})(?: under (?:₹|rs\.? *)?(\d{1,6}(?:\.\d{1,2})?)(?: rupees)?)?",
-            normalized,
-        )
-        if search and (
-            search[1]
-            or search[3]
-            or normalized.startswith(("find ", "show ", "search for "))
+    route = deterministic(message, role)
+    if isinstance(route, Plan):
+        return route
+    if isinstance(route, CustomerIntent) and route.action == "search":
+        cap = price_cap(route)
+        if (cap is None or cap >= 0) and (
+            route.budget is None or (route.quantity or 1) == 1 or route.budget_scope
         ):
-            name = search[2].strip()
-            if (
-                " and " not in name
-                and not name.startswith(("my ", "pending "))
-                and not name.endswith((" in stock", " near me"))
-            ):
-                ceiling = (
-                    max(Decimal(0), Decimal(search[3]) - Decimal("0.01"))
-                    if search[3]
-                    else None
-                )
-                return Plan(
-                    steps=[
-                        Search(
-                            tool="search",
-                            filters=SearchFilters(
-                                query=name,
-                                stock_quantity=1,
-                                max_price=ceiling,
-                                sort="cheapest"
-                                if search[1] in {"cheap", "cheapest"}
-                                else "relevance",
-                            ),
-                        )
-                    ]
-                )
+            return Plan(steps=[search_step(route)])
     return None
+
+
+def update_context(
+    previous: ConversationContext | None, result: Turn, plan: Plan | None
+) -> ConversationContext | None:
+    if plan is None:
+        return previous
+    context = (previous or ConversationContext(seen_at=utc_now())).model_copy(deep=True)
+    refs = [
+        Reference(id=record["id"], kind=record["kind"], price=record.get("price"))
+        for record in result.records
+        if record.get("kind")
+        in {"product", "cart_product", "inventory_product", "order", "fulfillment"}
+    ]
+    if refs:
+        context.references = refs
+        context.selected = refs[0].id if len(refs) == 1 else None
+    if search := next((step for step in plan.steps if isinstance(step, Search)), None):
+        context.search = search
+        context.references = refs
+        context.selected = refs[0].id if len(refs) == 1 else None
+    if details := next(
+        (step for step in plan.steps if isinstance(step, ProductDetails)), None
+    ):
+        context.selected = details.product_id if refs else None
+        if (
+            previous
+            and refs
+            and any(ref.id == details.product_id for ref in previous.references)
+        ):
+            context.references = previous.references
+    carts = [step for step in plan.steps if isinstance(step, Cart)]
+    if result.confirmation_id and carts:
+        context.cart = carts[0] if len(carts) == 1 else None
+        context.cart_pending = context.cart is not None
+    elif context.cart_pending and (plan.steps or result.local_address_draft):
+        context.cart = None
+        context.cart_pending = False
+    if refs or search or (result.confirmation_id and carts):
+        context.seen_at = utc_now()
+    return context
 
 
 def remember_turn(
@@ -196,6 +188,10 @@ def remember_turn(
             "mode": role.value,
             "local_address_draft": result.local_address_draft,
             "mode_version": mode_version,
+            "seen_at": utc_now().isoformat(),
+            "context": result.context.model_dump(mode="json")
+            if result.context
+            else None,
         },
     ]
     row.active_turn = None
@@ -231,6 +227,11 @@ async def approval_turn(
 
     proposal = Proposal.model_validate(patch.proposal)
     try:
+        if (
+            proposal.cart_version is not None
+            and proposal.cart_version != user.cart_version
+        ):
+            raise HTTPException(409, "Your cart changed. Request a fresh preview.")
         async with db.begin_nested():
             if proposal.checkout_quote:
                 result = await operations.finish_checkout(
@@ -278,6 +279,19 @@ async def evaluate_plan(
         return Turn(
             text="Review and confirm other changes first, then request checkout."
         )
+    cart_ids = [step.product_id for step in mutations if isinstance(step, Cart)]
+    if len(cart_ids) != len(set(cart_ids)):
+        return Turn(text="Combine quantities for repeated products in one instruction.")
+    if len(cart_ids) > 1:
+        mutations = sorted(
+            mutations,
+            key=lambda step: step.product_id if isinstance(step, Cart) else UUID(int=0),
+        )
+    cart_version = (
+        user.cart_version
+        if any(isinstance(step, Cart | Reorder) for step in mutations)
+        else None
+    )
     explicitly_save = bool(
         re.search(r"\b(remember|save (?:my |this )?preference)\b", message, flags=re.I)
     )
@@ -300,6 +314,7 @@ async def evaluate_plan(
         summaries=summaries,
         checkout_quote=quote_id,
         explicit_memory=explicitly_save,
+        cart_version=cart_version,
     )
     approval = AgentApproval(
         conversation_id=row.id,
@@ -310,7 +325,7 @@ async def evaluate_plan(
     db.add(approval)
     await db.flush()
     return Turn(
-        text="Review and confirm these changes.\n" + "\n".join(summaries),
+        text="\n".join([*texts, "Review and confirm these changes.", *summaries]),
         confirmation_id=approval.id,
         records=records[:25],
     )
@@ -325,8 +340,12 @@ async def run_turn(
     approved: bool | None = None,
 ) -> Turn:
     claim = uuid4()
+    started = perf_counter()
+    route_name = "deterministic"
+    action = "clarify"
+    intent_ms = db_ms = operation_ms = 0
     message = " ".join(unicodedata.normalize("NFC", message).split())
-    cleaned = message.casefold().strip(" .?!,;:")
+    cleaned = normalize(message)
     finished = False
     async with AsyncSessionFactory.begin() as db:
         row = await owned_conversation(db, user_id, conversation_id, lock=True)
@@ -341,17 +360,29 @@ async def run_turn(
             raise HTTPException(409, "Wait for the current turn to finish.")
         role, version = user.role, user.mode_version
         latest = row.history[-1] if row.history else {}
+        compatible = (
+            latest.get("mode_version") == version and latest.get("mode") == role.value
+        )
+        context = (
+            ConversationContext.recover(latest.get("context")) if compatible else None
+        )
+        seen_at = latest.get("seen_at")
         draft = (
             latest.get("local_address_draft")
-            if latest.get("mode_version") == version
+            if compatible
+            and seen_at
+            and utc_now() - datetime.fromisoformat(seen_at) <= DRAFT_TTL
             else None
         )
         if approval_id is not None or (draft is None and cleaned in YES | NO):
             user = await db.get(
                 User, user_id, with_for_update=True, populate_existing=True
             )
-            if user is None:
+            current = await authenticated_user(db, token)
+            if user is None or current is None or current.id != user_id:
                 raise HTTPException(401, "Sign in again.")
+            if user.mode_version != version:
+                raise HTTPException(409, "The active mode changed. Try again.")
             result = await approval_turn(
                 db,
                 row,
@@ -359,44 +390,93 @@ async def run_turn(
                 approval_id,
                 approved if approved is not None else cleaned in YES,
             )
+            if context:
+                if result.text.startswith("Completed.") and (
+                    context.cart
+                    and context.cart.operation == "add"
+                    and (
+                        approval_id is None
+                        or latest.get("confirmation_id") == str(approval_id)
+                    )
+                ):
+                    context.completed_change = result.text[:500]
+                elif result.text.startswith(("Cancelled.", "No changes")):
+                    context.cart = None
+                context.cart_pending = False
+                result.context = context
+            result.route = "confirmation"
             remember_turn(row, message, result, user.role, user.mode_version)
+            logger.info(
+                "assistant_turn turn_id=%s route=confirmation duration_ms=%d",
+                claim,
+                (perf_counter() - started) * 1000,
+            )
             return result
         row.active_turn, row.lease_until = claim, utc_now() + timedelta(seconds=35)
         local: LocalPlan | None = None
-        if draft and draft.get("operation", "").startswith("intent_"):
+        if cleaned == "start over":
+            context = None
+            local = LocalPlan(Plan(question="Started over. What would you like to do?"))
+        elif cleaned in NO and draft:
+            local = LocalPlan(Plan(question="Cancelled. No changes were made."))
+        elif draft and draft.get("operation", "").startswith("intent_"):
             local = await resume_intent(db, user_id, role, draft, message)
         elif role == UserRole.customer:
-            shopping = (
-                draft
-                if draft and draft.get("operation") in {"select_cart", "cart_budget"}
-                else None
-            )
-            local = await shopping_plan(db, user_id, message, shopping)
+            local = await preference_plan(db, user_id, message)
             if local is None:
-                local = await address_plan(
-                    db, user_id, message, draft if shopping is None else None
+                address_draft = (
+                    draft
+                    if draft
+                    and draft.get("operation") in {"add", "edit", "remove", "checkout"}
+                    else None
                 )
+                if cleaned in {
+                    "show my cart and then help me checkout",
+                    "show my cart and help me checkout",
+                    "show my cart then checkout",
+                }:
+                    local = await address_plan(db, user_id, "checkout", None)
+                    if local:
+                        local.plan.steps.insert(0, Read(tool="view_cart"))
+                else:
+                    local = await address_plan(db, user_id, message, address_draft)
 
     try:
-        plan = local.plan if local else fast_plan(message, role)
-        intent = None
-        if not plan:
-            intent = fast_intent(message, role)
-        if not plan and not intent:
+        intent_started = perf_counter()
+        route = (
+            local.plan
+            if local
+            else contextual_plan(message, role, context) or deterministic(message, role)
+        )
+        plan = route if isinstance(route, Plan) else None
+        intents: tuple[Intent, ...] = (
+            route
+            if isinstance(route, tuple)
+            else (route,)
+            if isinstance(route, CustomerIntent | SellerIntent)
+            else ()
+        )
+        if not plan and not intents:
             if PRIVATE_TEXT.search(message):
                 plan = Plan(
                     question="For private details, use the corresponding form in Settings."
                 )
             elif not admit_model_turn(user_id):
+                route_name = "limited"
                 plan = Plan(
                     question="Too many assistant requests. Wait a moment and retry."
                 )
             else:
+                route_name = "model"
                 try:
                     async with asyncio.timeout(26):
-                        intent = await interpret(message, role)
+                        inferred = await interpret(message, role)
+                        intents = (inferred,) if inferred else ()
                 except TimeoutError:
-                    pass
+                    route_name = "provider_timeout"
+                if not intents and route_name == "model":
+                    route_name = "provider_unavailable"
+        intent_ms = round((perf_counter() - intent_started) * 1000)
         async with AsyncSessionFactory.begin() as db:
             row = await owned_conversation(db, user_id, conversation_id, lock=True)
             user = await authenticated_user(db, token)
@@ -419,9 +499,38 @@ async def run_turn(
             )
             try:
                 async with db.begin_nested():
-                    if intent is not None:
-                        local = await resolve_intent(db, user_id, role, intent, message)
-                        plan = local.plan
+                    resolution_started = perf_counter()
+                    if intents:
+                        resolved = [
+                            await resolve_intent(
+                                db,
+                                user_id,
+                                role,
+                                intent,
+                                message,
+                                trusted=route_name == "deterministic",
+                            )
+                            for intent in intents
+                        ]
+                        if len(resolved) == 1:
+                            local = resolved[0]
+                            plan = local.plan
+                        elif any(item.draft or item.plan.question for item in resolved):
+                            plan = Plan(
+                                question="One or more products need clarification. Name the exact products and package quantities, then try again."
+                            )
+                        else:
+                            plan = Plan(
+                                steps=[
+                                    step
+                                    for item in resolved
+                                    for step in item.plan.steps
+                                ]
+                            )
+                    db_ms = round((perf_counter() - resolution_started) * 1000)
+                    operation_started = perf_counter()
+                    if plan and plan.steps:
+                        action = ",".join(step.tool for step in plan.steps)
                     result = (
                         await evaluate_plan(db, row, user, plan, message)
                         if plan
@@ -429,6 +538,7 @@ async def run_turn(
                             text="Natural-language planning is unavailable. Try “show my cart”, “show my orders”, or use the marketplace pages."
                         )
                     )
+                    operation_ms = round((perf_counter() - operation_started) * 1000)
             except HTTPException as exc:
                 result = Turn(text=str(exc.detail))
             if local:
@@ -437,9 +547,29 @@ async def run_turn(
                     local.draft and not local.draft["operation"].startswith("intent_")
                 ) or bool(PRIVATE_TEXT.search(message))
                 result.choices = local.choices
+            result.context = update_context(context, result, plan)
+            result.route = route_name
             remember_turn(row, message, result, role, version)
         finished = True
+        logger.info(
+            "assistant_turn turn_id=%s route=%s action=%s intent_ms=%d resolution_ms=%d operation_ms=%d duration_ms=%d",
+            claim,
+            route_name,
+            action,
+            intent_ms,
+            db_ms,
+            operation_ms,
+            (perf_counter() - started) * 1000,
+        )
         return result
+    except asyncio.CancelledError:
+        logger.info(
+            "assistant_turn_cancelled turn_id=%s route=%s elapsed_ms=%d",
+            claim,
+            route_name,
+            (perf_counter() - started) * 1000,
+        )
+        raise
     finally:
         if not finished:
             await release_turn(conversation_id, claim)

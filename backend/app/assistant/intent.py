@@ -36,6 +36,11 @@ class CustomerIntent(Parameters):
     budget_scope: Literal["total", "per_package"] | None = None
     dietary_tag: Literal["vegan", "vegetarian", "gluten-free", "organic"] | None = None
     cheapest: bool = False
+    dietary_tags: list[str] = Field(default_factory=list, max_length=4)
+    brand: str | None = Field(default=None, max_length=100)
+    package: str | None = Field(default=None, max_length=100)
+    choose_product: bool = False
+    show_details: bool = False
 
 
 class SellerIntent(Parameters):
@@ -66,7 +71,7 @@ MUTATION_VERBS = {
 
 
 PRICE = re.compile(
-    r"(?:₹|\b(?:rs\.?|inr)\s*|\b(?:at most|up to|under|below|within|budget of|ceiling of|no more than|beyond)\s+)"
+    r"(?:₹|\b(?:rs\.?|inr)\s*|\b(?:at most|up to|under|less than|below|within|budget of|ceiling of|no more than|beyond)\s+)"
     r"\s*(\d{1,6}(?:\.\d{1,2})?)(?![\d.])|\b(\d{1,6}(?:\.\d{1,2})?)\s*rupees?\b",
     re.I,
 )
@@ -76,10 +81,12 @@ PER_PACKAGE = re.compile(
 )
 CHEAPEST = re.compile(r"\b(cheapest|least expensive|lowest(?:-priced| price))\b", re.I)
 DIET = re.compile(r"\b(vegan|vegetarian|gluten-free|organic)\b", re.I)
-UNIT_SUFFIX = re.compile(r"\s+(?:packs?|packages?|bags?|cartons?|jars?)$", re.I)
+UNIT_SUFFIX = re.compile(
+    r"\s+(?:packs?|packets?|packages?|bags?|cartons?|jars?)$", re.I
+)
 
 
-def grounded_intent(intent: Intent, text: str) -> Intent:
+def grounded_intent[T: Intent](intent: T, text: str) -> T:
     """Apply explicit price and diet constraints using the original request."""
     intent.product = UNIT_SUFFIX.sub("", intent.product)
     if not isinstance(intent, CustomerIntent) or intent.action not in {
@@ -102,53 +109,13 @@ def grounded_intent(intent: Intent, text: str) -> Intent:
             if PER_PACKAGE.search(text)
             else None
         )
-    tag = DIET.search(text)
-    if tag:
-        intent = CustomerIntent.model_validate(
-            intent.model_dump() | {"dietary_tag": tag[1].lower()}
-        )
-        intent.product = DIET.sub("", intent.product).strip()
     if CHEAPEST.search(text):
         intent.cheapest = True
+    tags = list(dict.fromkeys(tag.casefold() for tag in DIET.findall(text)))
+    if tags:
+        intent.product = DIET.sub("", intent.product).strip()
+        return intent.model_copy(update={"dietary_tag": tags[0], "dietary_tags": tags})
     return intent
-
-
-def fast_intent(message: str, role: UserRole) -> Intent | None:
-    command = message.casefold().strip(" .?!,;:")
-    if role == UserRole.seller:
-        if command in {"show low stock", "low stock"}:
-            return SellerIntent(action="low_stock")
-        stock = re.fullmatch(
-            r"(?:restock|add stock for) (.+?) (?:by|with) (\d{1,6})", command
-        )
-        if stock:
-            return (
-                SellerIntent(
-                    action="add_stock", product=stock[1], quantity=int(stock[2])
-                )
-                if int(stock[2])
-                else None
-            )
-        if command in {"sales report", "show sales", "show sales report"}:
-            return SellerIntent(action="report")
-        return None
-
-    add = re.fullmatch(
-        r"(?:add|put) (?:(\d{1,3}|one|two|three|four|five) (?:packs? of |packages? of )?)?(.{1,100}?) to (?:my |the )?cart",
-        command,
-    )
-    if add and not re.search(r"\b(and|under|within|below|if)\b", add[2]):
-        value = add[1] or "1"
-        quantity = int(value) if value.isdigit() else CHOICE_NAMES[value]
-        return (
-            CustomerIntent(action="add_cart", product=add[2], quantity=quantity)
-            if quantity
-            else None
-        )
-    remove = re.fullmatch(r"remove (.{1,100}) from (?:my |the )?cart", command)
-    if remove:
-        return CustomerIntent(action="remove_cart", product=remove[1])
-    return None
 
 
 def price_cap(intent: CustomerIntent) -> Decimal | None:
@@ -158,8 +125,37 @@ def price_cap(intent: CustomerIntent) -> Decimal | None:
     budget = (
         intent.budget - Decimal("0.01") if intent.budget_exclusive else intent.budget
     )
-    return max(
-        Decimal(0), (budget / divisor).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    return (budget / divisor).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+
+
+def search_step(intent: Intent) -> Search:
+    customer = intent if isinstance(intent, CustomerIntent) else None
+    return Search(
+        tool="search",
+        details=bool(customer and customer.show_details),
+        filters=SearchFilters(
+            query=intent.product,
+            dietary_tag=customer.dietary_tag if customer else None,
+            dietary_tags=list(
+                dict.fromkeys(
+                    [
+                        *customer.dietary_tags,
+                        *([customer.dietary_tag] if customer.dietary_tag else []),
+                    ]
+                )
+            )
+            if customer
+            else [],
+            brand=customer.brand if customer else None,
+            package=customer.package if customer else None,
+            max_price=max(Decimal(0), price_cap(customer) or Decimal(0))
+            if customer and customer.budget is not None
+            else None,
+            stock_quantity=intent.quantity or 1,
+            sort="cheapest"
+            if customer and (customer.cheapest or customer.choose_product)
+            else "relevance",
+        ),
     )
 
 
@@ -183,6 +179,10 @@ def change_item(intent: Intent, product_id: UUID) -> Plan:
                 if intent.action == "remove_cart"
                 else (intent.quantity or 1),
                 operation="add" if intent.action == "add_cart" else "set",
+                require_line=intent.action in {"remove_cart", "set_cart"},
+                dietary_tags=search_step(intent).filters.dietary_tags,
+                brand=intent.brand,
+                package=intent.package,
                 max_package_price=price_cap(intent),
             )
         ]
@@ -245,26 +245,14 @@ async def resolve_intent(
             {"operation": "intent_budget", "intent": intent.model_dump_json()},
             choices=[("Total", "total"), ("Per package", "per package")],
         )
+    if (
+        isinstance(intent, CustomerIntent)
+        and (cap := price_cap(intent)) is not None
+        and cap < 0
+    ):
+        return LocalPlan(Plan(question="No product price can fit that budget."))
     if action == "search":
-        customer = intent if isinstance(intent, CustomerIntent) else None
-        return LocalPlan(
-            Plan(
-                steps=[
-                    Search(
-                        tool="search",
-                        filters=SearchFilters(
-                            query=intent.product,
-                            dietary_tag=customer.dietary_tag if customer else None,
-                            max_price=price_cap(customer) if customer else None,
-                            stock_quantity=intent.quantity or 1,
-                            sort="cheapest"
-                            if customer and customer.cheapest
-                            else "relevance",
-                        ),
-                    )
-                ]
-            )
-        )
+        return LocalPlan(Plan(steps=[search_step(intent)]))
 
     if (
         not intent.product
@@ -284,33 +272,41 @@ async def resolve_intent(
                 "missing": missing,
             },
         )
-    if role == UserRole.seller or action == "remove_cart":
+    uncertain = False
+    if role == UserRole.seller or action in {"remove_cart", "set_cart"}:
         from app.db.models.cart import CartItem
 
-        query = select(Product).where(
-            func.lower(Product.name) == intent.product.lower()
-            if role == UserRole.seller
-            else Product.name.icontains(intent.product, autoescape=True)
-        )
+        name = intent.product.casefold()
+        query = select(Product)
         if role == UserRole.seller:
             query = query.where(Product.seller_id == user_id)
         else:
             query = query.join(CartItem).where(CartItem.user_id == user_id)
+        order = ((func.lower(Product.name) == name).desc(), Product.name, Product.id)
         products = list(
-            await db.scalars(query.order_by(Product.name, Product.id).limit(6))
+            await db.scalars(
+                query.where(Product.name.icontains(name, autoescape=True))
+                .order_by(*order)
+                .limit(6)
+            )
         )
+        exact = [product for product in products if product.name.casefold() == name]
+        if exact:
+            products = exact
     elif isinstance(intent, CustomerIntent):
-        products = await search_products(
-            db,
-            SearchFilters(
-                query=intent.product,
-                stock_quantity=intent.quantity or 1,
-                max_price=price_cap(intent),
-                dietary_tag=intent.dietary_tag,
-                sort="cheapest" if intent.cheapest else "relevance",
-            ),
-            limit=6,
-        )
+        from app.catalog.products import fallback_products
+
+        filters = search_step(intent).filters
+        products = await search_products(db, filters, limit=6)
+        if not products and filters.query:
+            products = await fallback_products(db, filters, limit=6)
+            uncertain = bool(products)
+        elif len(products) == 1:
+            named = set(
+                re.findall(r"\w+", f"{products[0].brand} {products[0].name}".casefold())
+            )
+            requested = set(re.findall(r"\w+", filters.query.casefold()))
+            uncertain = not requested or not requested.issubset(named)
     else:
         return LocalPlan(
             Plan(question="Use your seller dashboard to change that listing.")
@@ -321,14 +317,29 @@ async def resolve_intent(
                 question="I couldn't find a matching product for that change. Check the product name, quantity, or budget."
             )
         )
-    if len(products) == 1:
+    if (
+        len(products) == 1
+        and not uncertain
+        and not (isinstance(intent, CustomerIntent) and intent.choose_product)
+    ):
         return LocalPlan(change_item(intent, products[0].id))
-    choices = [
-        (f"{product.name} · {product.package} · ₹{product.price}", str(index))
-        for index, product in enumerate(products, 1)
-    ]
+    choice_question = (
+        "I found similar products. Which should I use?"
+        if uncertain
+        else "Which product should I use?"
+    )
+    choices = []
+    lines = []
+    for index, product in enumerate(products, 1):
+        label = f"{product.name} · {product.package} · ₹{product.price}"
+        choices.append((label, str(index)))
+        if isinstance(intent, CustomerIntent) and intent.choose_product:
+            total = product.price * (intent.quantity or 1)
+            lines.append(f"{index}. {label} each · ₹{total:.2f} total")
+    if lines:
+        choice_question = "\n".join([*lines, choice_question])[:1200]
     return LocalPlan(
-        Plan(question="Which product should I use?"),
+        Plan(question=choice_question),
         {
             "operation": "intent_selection",
             "intent": intent.model_dump_json(),
@@ -350,7 +361,10 @@ async def resume_intent(
     ).model_validate_json(draft["intent"])
     match draft["operation"]:
         case "intent_selection":
-            value = re.sub(r"^(?:option|pick|choose|number) ", "", reply)
+            value = re.sub(
+                r"^(?:(?:add|pick|choose)(?: the)?|option|number) ", "", reply
+            )
+            value = value.removesuffix(" one").removesuffix(" option")
             index = (
                 int(value)
                 if value.isdigit() and len(value) < 3

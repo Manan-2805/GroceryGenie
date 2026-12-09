@@ -1,13 +1,15 @@
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.addresses import add_address, modify_address, owned_address, remove_address
-from app.api.orders import advance_fulfillment
+from app.api.orders import advance_fulfillment, restore_order_to_cart
 from app.api.reports import seller_report
+from app.assistant.preferences import parse_preference
 from app.assistant.schema import (
     AddressAdd,
     AddressEdit,
@@ -16,13 +18,16 @@ from app.assistant.schema import (
     Checkout,
     Fulfill,
     Preference,
+    ProductDetails,
     Read,
+    Reorder,
     Report,
     Search,
     Step,
     Stock,
 )
 from app.catalog.products import (
+    fallback_products,
     increase_stock,
     search_products,
     seller_product,
@@ -36,16 +41,16 @@ from app.commerce.checkout import (
 )
 from app.db.models.address import Address
 from app.db.models.cart import CartItem
-from app.db.models.enums import OrderStatus, UserRole
+from app.db.models.enums import FactCategory, OrderStatus, UserRole
 from app.db.models.fulfillment import Fulfillment
 from app.db.models.memory import PersistentFact
 from app.db.models.order import Order
 from app.db.models.product import Product
 from app.db.models.user import User
 
-READS = (Search, Read, Report)
+READS = (Search, Read, Report, ProductDetails)
 SELLER = (Stock, Fulfill, Report)
-CUSTOMER = (AddressAdd, AddressEdit, AddressRemove, Checkout, Cart)
+CUSTOMER = (AddressAdd, AddressEdit, AddressRemove, Checkout, Cart, Reorder)
 
 
 def authorize(user: User, step: Step) -> None:
@@ -64,11 +69,27 @@ def authorize(user: User, step: Step) -> None:
 
 
 async def read(
-    db: AsyncSession, user: User, step: Search | Read | Report
+    db: AsyncSession, user: User, step: Search | Read | Report | ProductDetails
 ) -> tuple[str, list[dict[str, Any]]]:
     authorize(user, step)
-    if isinstance(step, Search):
-        products = await search_products(db, step.filters, limit=6)
+    if isinstance(step, Search | ProductDetails):
+        alternatives = False
+        if isinstance(step, ProductDetails):
+            products = list(
+                await db.scalars(
+                    select(Product).where(
+                        Product.id == step.product_id, Product.is_active.is_(True)
+                    )
+                )
+            )
+        else:
+            limit = 2 if step.details and step.filters.sort == "cheapest" else 6
+            products = await search_products(
+                db, step.filters, limit=limit, offset=step.offset
+            )
+            if not products and step.filters.query and step.offset == 0:
+                products = await fallback_products(db, step.filters, limit=limit)
+                alternatives = bool(products)
         sellers = (
             dict(
                 (
@@ -104,7 +125,35 @@ async def read(
         ]
         if not products:
             return "No products match those filters. Try relaxing a filter.", records
+        if (
+            isinstance(step, Search)
+            and step.details
+            and len(products) > 1
+            and (
+                step.filters.sort != "cheapest"
+                or products[0].price == products[1].price
+            )
+        ):
+            return (
+                "Several packages match. Choose a displayed option for product details.",
+                records,
+            )
+        if isinstance(step, ProductDetails) or step.details:
+            product = products[0]
+            records = records[:1]
+            ingredients = product.ingredients or "unavailable"
+            allergens = (
+                ", ".join(product.allergens) if product.allergens else "unavailable"
+            )
+            return (
+                f"{product.name}, {product.package}, ₹{product.price}, {product.stock} available. "
+                f"Ingredients: {ingredients[:320]}. Listed allergens: {allergens[:180]}. "
+                "Check the package label for current ingredients and allergens.",
+                records,
+            )
         names = ", ".join(product.name for product in products)
+        if alternatives:
+            return f"Found similar packages: {names}.", records
         return f"Found {len(products)} matching packages: {names}.", records
     if isinstance(step, Report):
         report = await seller_report(db, user.id, step.period)
@@ -122,13 +171,35 @@ async def read(
             .where(
                 CartItem.user_id == user.id,
             )
-            .order_by(Product.name)
+            .add_columns(func.sum(Product.price * CartItem.quantity).over())
+            .order_by(Product.name, Product.id)
             .limit(25)
         )
-        records = [{"id": str(p.id), "name": p.name, "quantity": q} for p, q in cart]
+        lines = cart.all()
+        if not lines:
+            return "Your cart is empty.", []
+        records = [
+            {"id": str(p.id), "name": p.name, "kind": "cart_product", "quantity": q}
+            for p, q, _ in lines
+        ]
         return "\n".join(
-            f"{r['name']} × {r['quantity']}" for r in records
-        ) or "Your cart is empty.", records
+            [
+                *(f"{r['name']} × {r['quantity']}" for r in records),
+                f"Cart subtotal: ₹{(lines[0][2] or Decimal(0)):.2f}.",
+            ]
+        ), records
+    if step.tool == "preferences":
+        facts = list(
+            await db.scalars(
+                select(PersistentFact)
+                .where(PersistentFact.user_id == user.id)
+                .order_by(PersistentFact.updated_at.desc(), PersistentFact.id)
+                .limit(20)
+            )
+        )
+        return "\n".join(
+            fact.fact_text for fact in facts
+        ) or "You have no saved preferences.", []
     if step.tool == "addresses":
         addresses = await db.scalars(
             select(Address)
@@ -147,7 +218,15 @@ async def read(
         items = await db.scalars(
             select(Product).where(scope).order_by(Product.stock, Product.id).limit(15)
         )
-        records = [{"id": str(p.id), "name": p.name, "stock": p.stock} for p in items]
+        records = [
+            {
+                "id": str(p.id),
+                "name": p.name,
+                "kind": "inventory_product",
+                "stock": p.stock,
+            }
+            for p in items
+        ]
         return "\n".join(f"{r['name']} — {r['stock']} available" for r in records) or (
             "No active products are low on stock."
             if step.tool == "low_stock"
@@ -168,6 +247,7 @@ async def read(
                 "id": str(x.id),
                 "status": x.status.value,
                 "name": f"Fulfillment {str(x.id)[:8]}",
+                "kind": "fulfillment",
             }
             for x in children
         ]
@@ -183,6 +263,7 @@ async def read(
                 "id": str(x.id),
                 "status": x.status.value,
                 "name": f"Order {str(x.id)[:8]}",
+                "kind": "order",
             }
             for x in orders
         ]
@@ -226,6 +307,23 @@ async def mutate(
                 409,
                 "The selected product price changed. Search again to review current prices.",
             )
+        if step.require_line and not await db.scalar(
+            select(CartItem.id).where(
+                CartItem.user_id == user.id,
+                CartItem.product_id == product.id,
+            )
+        ):
+            raise HTTPException(409, "That product is no longer in your cart.")
+        if (
+            step.brand
+            and product.brand.casefold() != step.brand.casefold()
+            or step.package
+            and step.package.casefold() not in product.package.casefold()
+            or not set(step.dietary_tags).issubset(product.dietary_tags or [])
+        ):
+            raise HTTPException(
+                409, "The package details changed. Search again to review this product."
+            )
         await change_cart(
             db, user.id, product.id, step.quantity, add=step.operation == "add"
         )
@@ -235,6 +333,11 @@ async def mutate(
             )
         )
         return f"Cart: {product.name} ({product.package}) → {saved or 0} packages at ₹{product.price} each."
+    if isinstance(step, Reorder):
+        result = await restore_order_to_cart(
+            db, user.id, step.order_id, require_all=True
+        )
+        return f"Add {result.added} product lines from order {str(step.order_id)[:8]}."
     if isinstance(step, Stock):
         product = await seller_product(db, user.id, step.product_id)
         before = product.stock
@@ -259,7 +362,17 @@ async def mutate(
         await remove_address(db, user.id, step.address_id)
         return f"Remove saved address {summary}."
     if isinstance(step, Preference) and explicit_memory:
-        db.add(PersistentFact(user_id=user.id, fact_text=step.value))
+        rule = parse_preference(step.value)
+        db.add(
+            PersistentFact(
+                user_id=user.id,
+                fact_text=step.value,
+                category=FactCategory.dietary
+                if rule and rule.kind == "diet"
+                else FactCategory.preference,
+                shopping_filter=rule.model_dump() if rule else None,
+            )
+        )
         return f"Save preference: {step.value}."
     raise HTTPException(422, "That operation is unavailable.")
 

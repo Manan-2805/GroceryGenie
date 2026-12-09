@@ -12,6 +12,23 @@ from sqlalchemy.engine import URL, make_url
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 
+def is_cloud_origin(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        endpoint = urlsplit(value)
+    except ValueError:
+        return False
+    return bool(
+        endpoint.scheme == "https"
+        and endpoint.hostname
+        and endpoint.username is None
+        and endpoint.password is None
+        and not endpoint.query
+        and not endpoint.fragment
+    )
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
@@ -42,6 +59,14 @@ class Settings(BaseSettings):
     OLLAMA_MODEL: str = "qwen3:4b-instruct"
     OLLAMA_TIMEOUT: float = Field(default=12, ge=1, le=25)
     LLM_CLOUD_FALLBACK: bool = False
+    OLLAMA_KEEP_ALIVE: str = Field(default="5m", pattern=r"^(0|[1-9][0-9]{0,2}[smh])$")
+    OLLAMA_PREWARM: bool = False
+    SPEECH_PREWARM: bool = False
+    SPEECH_THREADS: int = Field(default=4, ge=1, le=8)
+    VOICE_END_SILENCE_MS: int = Field(default=600, ge=200, le=1500)
+    VOICE_MIN_SPEECH_MS: int = Field(default=140, ge=60, le=400)
+    VOICE_RMS_FLOOR: int = Field(default=170, ge=40, le=3000)
+    VOICE_NOISE_MULTIPLIER: float = Field(default=2.8, ge=1.2, le=8)
 
     MODELS_DIR: Path = BASE_DIR / "models"
     UPLOADS_DIR: Path = BASE_DIR / "uploads"
@@ -91,7 +116,7 @@ class Settings(BaseSettings):
             if not isinstance(providers, list) or any(
                 not isinstance(p, dict)
                 or not isinstance(p.get("model"), str)
-                or not str(p.get("base_url", "")).startswith("https://")
+                or not is_cloud_origin(p.get("base_url"))
                 for p in providers
             ):
                 raise ValueError(

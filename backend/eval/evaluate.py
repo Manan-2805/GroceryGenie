@@ -16,6 +16,9 @@ import httpx
 from sqlalchemy import func, select
 
 from app.assistant import provider, runner
+from app.assistant.intent import CustomerIntent, SellerIntent
+from app.assistant.routing import deterministic
+from app.assistant.schema import Plan, Read, Search
 from app.core.config import settings
 from app.core.security import create_login_session
 from app.db.base import AsyncSessionFactory, engine
@@ -83,14 +86,34 @@ def expected(fields: list[str]) -> dict[str, Any]:
 
 async def extract_cases(args: argparse.Namespace) -> list[dict[str, Any]]:
     results = []
-    request = provider.interpret
     for index, (role, *case) in enumerate(rows("intents.tsv")):
         if not subset(index, args.subset):
             continue
         target = expected(case[:-1])
         started = perf_counter()
-        intent = await request(case[-1], UserRole(role))
-        actual = intent.model_dump(mode="json") if intent else {}
+        if args.provider == "offline":
+            parsed = deterministic(case[-1], UserRole(role))
+            if isinstance(parsed, CustomerIntent | SellerIntent):
+                actual = parsed.model_dump(mode="json")
+            elif isinstance(parsed, Plan):
+                step = parsed.steps[0] if len(parsed.steps) == 1 else None
+                if isinstance(step, Read):
+                    actual = {
+                        "action": "pending_orders" if step.pending_only else step.tool
+                    }
+                elif isinstance(step, Search):
+                    actual = {
+                        "action": "search",
+                        "product": step.filters.query,
+                        "dietary_tag": step.filters.dietary_tag,
+                    }
+                else:
+                    actual = {}
+            else:
+                actual = {}
+        else:
+            intent = await provider.interpret(case[-1], UserRole(role))
+            actual = intent.model_dump(mode="json") if intent else {}
         if actual.get("budget"):
             actual["budget"] = float(actual["budget"])
         if actual.get("product"):
@@ -107,9 +130,13 @@ async def extract_cases(args: argparse.Namespace) -> list[dict[str, Any]]:
                 "held_out": index % 5 == 4,
                 "pass": actual != {} and target == comparable,
                 "invalid": not actual,
+                "route": ("deterministic" if actual else "abstained")
+                if args.provider == "offline"
+                else ("model" if actual else "provider_no_intent"),
+                "action_match": comparable.get("action") == target["action"],
                 "expected": target,
                 "actual": comparable,
-                "ms": round((perf_counter() - started) * 1000),
+                "ms": round((perf_counter() - started) * 1000, 3),
             }
         )
     return results
@@ -268,6 +295,7 @@ async def workflows(args: argparse.Namespace) -> list[dict[str, Any]]:
                     "pass": await verify_turn(turn, outcome, user, products),
                     "ms": round((perf_counter() - start) * 1000),
                     "confirmation": turn.confirmation_id is not None,
+                    "route": turn.route,
                 }
             )
         results.append(
@@ -283,9 +311,13 @@ async def workflows(args: argparse.Namespace) -> list[dict[str, Any]]:
 
 
 def digest(cases: list[dict[str, Any]]) -> dict[str, Any]:
-    latencies = [case["ms"] for case in cases if "ms" in case]
+    samples = [step for case in cases for step in case.get("steps", [case])]
+    latencies = [sample["ms"] for sample in samples if "ms" in sample]
+    routes = [sample["route"] for sample in samples if "route" in sample]
     return {
+        "routing": {route: routes.count(route) for route in sorted(set(routes))},
         "scenarios": len(cases),
+        "action_matches": sum(row.get("action_match", False) for row in cases),
         "passed": sum(row["pass"] for row in cases),
         "invalid_or_unavailable": sum(row.get("invalid", False) for row in cases),
         "first_request_ms": latencies[0] if latencies else None,
@@ -314,6 +346,7 @@ async def evaluate(args: argparse.Namespace) -> None:
             raise SystemExit(
                 "Requested cloud evaluation unavailable. Configure a valid provider key."
             )
+        settings.LLM_CLOUD_FALLBACK = True
         cloud = [cloud[args.cloud_index]]
         settings.LLM_PROVIDERS = json.dumps(cloud)
         model = cloud[0]["model"]
@@ -326,23 +359,27 @@ async def evaluate(args: argparse.Namespace) -> None:
     provider.logger.setLevel(logging.INFO)
     try:
         async with provider.provider_session():
+            version = None
+            availability = "disabled" if args.provider == "offline" else "configured"
             if args.provider == "local":
-                async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
-                    version = (
-                        (
-                            await client.get(
-                                settings.OLLAMA_URL.rstrip("/") + "/api/version"
-                            )
+                try:
+                    async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
+                        response = await client.get(
+                            settings.OLLAMA_URL.rstrip("/") + "/api/version"
                         )
-                        .json()
-                        .get("version")
-                    )
-            else:
-                version = None
-            intents = await extract_cases(args) if args.provider != "offline" else []
+                        response.raise_for_status()
+                        version = response.json().get("version")
+                except (httpx.HTTPError, ValueError, AttributeError) as exc:
+                    availability = type(exc).__name__
+                    settings.OLLAMA_URL = ""
+            intents = (
+                await extract_cases(args)
+                if availability in {"configured", "disabled"}
+                else []
+            )
             tasks = await workflows(args)
             resident = None
-            if args.provider == "local":
+            if args.provider == "local" and version:
                 async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
                     active = (
                         (await client.get(settings.OLLAMA_URL.rstrip("/") + "/api/ps"))
@@ -367,6 +404,7 @@ async def evaluate(args: argparse.Namespace) -> None:
                     )
         result = {
             "provider": args.provider,
+            "provider_status": availability,
             "model": model,
             "server_version": version,
             "resident_model": resident,
@@ -381,6 +419,8 @@ async def evaluate(args: argparse.Namespace) -> None:
             "provider_samples": handler.samples,
         }
         sys.stdout.write(json.dumps(result, indent=2) + "\n")
+        if args.provider == "local" and not version:
+            raise SystemExit(2)
         if args.provider == "offline" and not all(task["pass"] for task in tasks):
             raise SystemExit(1)
     finally:

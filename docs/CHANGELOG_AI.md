@@ -49,3 +49,12 @@
 - Timed out stalled microphone setup, separated Vite caches across local stacks, and moved private customer and seller routes into lazy-loaded bundles. Improved grounding for explicit budget and dietary constraints and verified the same extraction cases against local and cloud providers.
 - Shortened public catalog database-session lifetimes, measured API traffic with persistent asynchronous clients, reused the CI scanner database, and mounted the existing speech assets read-only in the optional Compose profile.
 - Normalized trailing ASR punctuation on deterministic commands and refreshed PostgreSQL catalog statistics after bulk demo seeding. The voice checks now observe playback completion, listening resumption, and ended microphone tracks.
+
+## Final assistant intelligence and reliability upgrade
+
+- Centralized deterministic catalog, cart, reporting, and stock commands. Added bounded database-backed references for search, product and fulfillment selection, cart quantity adjustments, and checkout follow-ups. Expire context after inactivity and scope it to the active role and conversation.
+- Added seller fulfillment confirmations, customer reordering, cart subtotals, product facts, and atomic related cart operations. Recheck current cart state, price, package, and dietary constraints when a proposal executes. Retain current ownership, expiry, and replay safeguards.
+- Added structured shopping preferences with owner-scoped editing and deletion. Added bounded trigram fallback for name and brand searches, with explicit selection for approximate mutations.
+- Added pooled provider admission, cooldowns, Retry-After handling, one safe connection retry, total deadlines, cloud opt-in, private-input handling, and turn timing. Kept Qwen3 4B Instruct and made Ollama residency and model prewarming configurable.
+- Added adaptive CPU voice activity detection, sentence-level Piper streaming, turn-scoped playback buffering, and interruption handling. Added speech timings while filtering Piper diagnostics that can include spoken text.
+- Extended the offline evaluator, voice benchmarks, and seeded SQL and concurrent assistant benchmarks. Recorded the AC-powered baseline and candidate evidence in the implementation report.

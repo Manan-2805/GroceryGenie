@@ -19,6 +19,7 @@ from app.catalog.products import (
     ProductUpdate,
     SearchFilters,
     create_product,
+    fuzzy_product_query,
     increase_stock,
     product_query,
     seller_product,
@@ -124,6 +125,8 @@ async def list_products(
         field.desc() if sort_dir == "desc" else field.asc(), Product.id
     )
     items, total, pages = await pagination(db, stmt, page, limit)
+    if not total and search and (fallback := fuzzy_product_query(filters)) is not None:
+        items, total, pages = await pagination(db, fallback, page, limit)
     return ProductPaginatedResponse(
         items=[ProductResponse.model_validate(item) for item in items],
         total=total,

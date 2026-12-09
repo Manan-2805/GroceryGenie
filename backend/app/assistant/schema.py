@@ -17,6 +17,13 @@ class Input(BaseModel):
 class Search(Input):
     tool: Literal["search"]
     filters: SearchFilters
+    offset: int = Field(default=0, ge=0, le=120)
+    details: bool = False
+
+
+class ProductDetails(Input):
+    tool: Literal["product_details"]
+    product_id: UUID
 
 
 class Cart(Input):
@@ -24,6 +31,10 @@ class Cart(Input):
     product_id: UUID
     quantity: int = Field(ge=0, le=1000, strict=True)
     operation: Literal["add", "set"]
+    require_line: bool = False
+    dietary_tags: list[str] = Field(default_factory=list, max_length=4)
+    brand: str | None = Field(default=None, max_length=100)
+    package: str | None = Field(default=None, max_length=100)
     max_package_price: Decimal | None = Field(
         default=None, ge=0, max_digits=10, decimal_places=2
     )
@@ -50,6 +61,11 @@ class AddressRemove(Input):
     address_id: UUID
 
 
+class Reorder(Input):
+    tool: Literal["reorder"]
+    order_id: UUID
+
+
 class Stock(Input):
     tool: Literal["add_stock"]
     product_id: UUID
@@ -73,17 +89,21 @@ class Preference(Input):
 
 
 class Read(Input):
-    tool: Literal["orders", "inventory", "view_cart", "addresses", "low_stock"]
+    tool: Literal[
+        "orders", "inventory", "view_cart", "addresses", "low_stock", "preferences"
+    ]
     pending_only: bool = False
 
 
 Step = Annotated[
     Search
+    | ProductDetails
     | Cart
     | Checkout
     | AddressAdd
     | AddressEdit
     | AddressRemove
+    | Reorder
     | Stock
     | Fulfill
     | Report

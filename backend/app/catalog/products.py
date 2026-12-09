@@ -5,13 +5,13 @@ from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
-from sqlalchemy import Select, Text, func, literal_column, select
+from sqlalchemy import Float, Select, Text, func, literal_column, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import cast
 
 from app.db.models.enums import UserRole
-from app.db.models.product import SEARCH_DOCUMENT, Product
+from app.db.models.product import SEARCH_DOCUMENT, TRIGRAM_DOCUMENT, Product
 from app.db.models.user import User
 
 Name = Annotated[
@@ -88,6 +88,12 @@ class SearchFilters(BaseModel):
     brand: Label | None = None
     package: Label | None = None
     dietary_tag: Label | None = None
+    dietary_tags: Annotated[list[Label], Field(max_length=4)] = Field(
+        default_factory=list
+    )
+    excluded_names: Annotated[list[Label], Field(max_length=10)] = Field(
+        default_factory=list
+    )
     stock_quantity: Annotated[int, Field(ge=1, le=1000)] | None = None
     min_price: Money | None = None
     max_price: Money | None = None
@@ -105,10 +111,13 @@ def product_query(
         stmt = stmt.where(func.lower(Product.brand) == filters.brand.lower())
     if filters.package:
         stmt = stmt.where(Product.package.icontains(filters.package, autoescape=True))
+    tags = {tag.lower() for tag in filters.dietary_tags}
     if filters.dietary_tag:
-        stmt = stmt.where(
-            cast(Product.dietary_tags, JSONB).contains([filters.dietary_tag.lower()])
-        )
+        tags.add(filters.dietary_tag.lower())
+    if tags:
+        stmt = stmt.where(cast(Product.dietary_tags, JSONB).contains(sorted(tags)))
+    for name in filters.excluded_names:
+        stmt = stmt.where(~Product.name.icontains(name, autoescape=True))
     if filters.stock_quantity:
         stmt = stmt.where(Product.stock >= filters.stock_quantity)
     if filters.min_price is not None:
@@ -134,12 +143,71 @@ def product_query(
 
 
 async def search_products(
-    db: AsyncSession, filters: SearchFilters, *, limit: int = 10
+    db: AsyncSession, filters: SearchFilters, *, limit: int = 10, offset: int = 0
 ) -> list[Product]:
     return list(
         await db.scalars(
-            product_query(filters).order_by(Product.name, Product.id).limit(limit)
+            product_query(filters)
+            .order_by(Product.name, Product.id)
+            .offset(offset)
+            .limit(limit)
         )
+    )
+
+
+def fuzzy_product_query(filters: SearchFilters) -> Select[tuple[Product]] | None:
+    name = filters.query.strip().lower()
+    if len(name) < 4 or not any(char.isalpha() for char in name):
+        return None
+    document = literal_column(TRIGRAM_DOCUMENT, Text())
+    distance = document.op("<->>", return_type=Float)(name)
+    filtered = product_query(filters.model_copy(update={"query": ""}), ranked=False)
+    nearby = (
+        filtered.order_by(None)
+        .with_only_columns(Product.id, distance.label("distance"))
+        .order_by(distance)
+        .limit(60)
+        .subquery()
+    )
+    ordered = (
+        select(Product)
+        .join(nearby, nearby.c.id == Product.id)
+        .where(nearby.c.distance <= 0.60)
+    )
+    if filters.sort == "cheapest":
+        ordered = ordered.order_by(Product.price)
+    return ordered.order_by(nearby.c.distance, Product.name, Product.id)
+
+
+async def fallback_products(
+    db: AsyncSession, filters: SearchFilters, *, limit: int = 10, offset: int = 0
+) -> list[Product]:
+    variants = {
+        "biscuits": "biscuit",
+        "tomatoes": "tomato",
+        "potatoes": "potato",
+        "chickpeas": "chickpea",
+        "brinjal": "eggplant",
+        "aubergine": "eggplant",
+        "capsicum": "bell pepper",
+    }
+    normalized = " ".join(
+        variants.get(word, word) for word in filters.query.casefold().split()
+    )
+    if normalized != filters.query:
+        products = await search_products(
+            db,
+            filters.model_copy(update={"query": normalized}),
+            limit=limit,
+            offset=offset,
+        )
+        if products:
+            return products
+    stmt = fuzzy_product_query(filters)
+    return (
+        list(await db.scalars(stmt.offset(offset).limit(limit)))
+        if stmt is not None
+        else []
     )
 
 

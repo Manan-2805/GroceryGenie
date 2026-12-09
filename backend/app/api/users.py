@@ -5,8 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.assistant.preferences import PRIVATE_PREFERENCE, parse_preference
 from app.core.dependencies import get_current_user, get_db
-from app.db.models.enums import UserRole
+from app.db.models.enums import FactCategory, UserRole
 from app.db.models.memory import PersistentFact
 from app.db.models.user import User
 
@@ -101,6 +102,17 @@ async def update_fact(
     ).one_or_none()
     if fact is None:
         raise HTTPException(404, "Preference not found.")
+    if PRIVATE_PREFERENCE.search(payload.fact_text):
+        raise HTTPException(
+            422, "Enter a shopping preference without personal details."
+        )
+    rule = parse_preference(payload.fact_text)
     fact.fact_text = payload.fact_text
+    fact.shopping_filter = rule.model_dump() if rule else None
+    fact.category = (
+        FactCategory.dietary
+        if rule and rule.kind == "diet"
+        else FactCategory.preference
+    )
     await db.commit()
     return fact

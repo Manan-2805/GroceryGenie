@@ -393,9 +393,18 @@ async def reorder(
     prior = await prior_result(db, user.id, key, intent, ReorderResponse)
     if prior is not None:
         return prior
-    await lock_customer(db, user.id)
+    result = await restore_order_to_cart(db, user.id, order_id)
+    record_result(db, user.id, key, intent, result)
+    await db.commit()
+    return result
+
+
+async def restore_order_to_cart(
+    db: AsyncSession, user_id: UUID, order_id: UUID, *, require_all: bool = False
+) -> ReorderResponse:
+    await lock_customer(db, user_id)
     order = await db.scalar(
-        select(Order.id).where(Order.id == order_id, Order.customer_id == user.id)
+        select(Order.id).where(Order.id == order_id, Order.customer_id == user_id)
     )
     if order is None:
         raise HTTPException(404, "Order not found.")
@@ -413,13 +422,15 @@ async def reorder(
             items[product_id] += quantity
     for product_id, quantity in sorted(items.items()):
         try:
-            await change_cart(db, user.id, product_id, quantity, add=True)
+            await change_cart(db, user_id, product_id, quantity, add=True)
         except HTTPException as exc:
             if exc.status_code not in {404, 409}:
                 raise
             result.unavailable += 1
         else:
             result.added += 1
-    record_result(db, user.id, key, intent, result)
-    await db.commit()
+    if require_all and result.unavailable:
+        raise HTTPException(
+            409, "Some items are unavailable. Review the order in Order History."
+        )
     return result

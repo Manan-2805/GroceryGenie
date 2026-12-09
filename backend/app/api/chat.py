@@ -107,20 +107,30 @@ async def chat_history_endpoint(
         .order_by(AgentApproval.created_at.desc())
         .limit(1)
     )
+    history = [
+        entry
+        for index, entry in enumerate(chat.history)
+        if (
+            entry
+            if entry["role"] == "assistant"
+            else (chat.history[index + 1] if index + 1 < len(chat.history) else {})
+        ).get("mode")
+        == user.role.value
+    ][-limit:]
     messages = [
         {
             "role": entry["role"],
             "content": entry["content"],
             "records": entry.get("records", []),
             "choices": entry.get("choices", [])
-            if index == len(chat.history[-limit:]) - 1
+            if index == len(history) - 1
             and entry.get("mode_version") == user.mode_version
             else [],
             "confirmation_id": str(pending)
             if pending and entry.get("confirmation_id") == str(pending)
             else None,
         }
-        for index, entry in enumerate(chat.history[-limit:])
+        for index, entry in enumerate(history)
     ]
     return {"session_id": str(chat.id), "messages": messages, "count": len(messages)}
 
