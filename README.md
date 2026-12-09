@@ -27,10 +27,14 @@ FastAPI handles supported commands deterministically and uses a model to extract
 | --- | --- |
 | Deterministic assistant | Leave the provider variables empty |
 | Ollama only | Set `OLLAMA_URL` to a trusted reachable origin and set or retain `OLLAMA_MODEL=qwen3:4b-instruct` |
-| Cloud only | Set `LLM_PROVIDERS` with HTTPS OpenAI-compatible endpoint configuration and a provider key |
+| Cloud only | Set `LLM_CLOUD_FALLBACK=true` and configure `LLM_PROVIDERS` with the HTTPS endpoint and provider key |
 | Ollama with cloud fallback | Configure both and set `LLM_CLOUD_FALLBACK=true` |
 
 On WSL in NAT mode, the Windows host is usually the address in the default route. Use an Ollama listener that is already reachable on the private network. For Compose, choose an origin reachable from the backend container. The assistant sends only the eligible current request to the model, with no address records or conversation transcript. A private or unsupported request can be handled through the application forms.
+
+Try “find organic milk under 100 rupees”, “add the second one”, or “make it three” in the same conversation. In seller mode, list pending fulfillments and ask to mark a displayed fulfillment as packed. Cart, checkout, restock, and fulfillment changes always present a confirmation first.
+
+Set `OLLAMA_PREWARM=true` or `SPEECH_PREWARM=true` to opt in to startup model loading. `OLLAMA_KEEP_ALIVE` controls model residency. Voice activation and end-of-speech thresholds are configurable in the example environment file.
 
 ## Docker and verification
 
@@ -45,6 +49,7 @@ On WSL in NAT mode, the Windows host is usually the address in the default route
 | `make test-ai` | Run live Ollama and transactional scenarios. Use `AI_ARGS='--provider cloud --subset held-out'` for an intentionally configured cloud run |
 | `make test-voice` | Run local ASR/TTS, Chromium WAV microphone scenarios and transport timing |
 | `make benchmark` | Measure catalog latency and throughput against isolated seeded PostgreSQL |
+| `make benchmark-assistant` | Measure text turn classes, indexed search, checkout, and concurrent stock handling |
 | `make security` | Run Bandit and dependency audits |
 | `make container-check` | Build, start, check readiness, and scan the runtime images |
 | `make logs`, `make down` | Read or stop Compose services |

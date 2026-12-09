@@ -68,7 +68,7 @@ case "${1:-}" in
         start_apps
         wait -n "$backend_pid" "$frontend_pid"
         ;;
-    test|verify|browser|voice|benchmark|ai)
+    test|verify|browser|voice|benchmark|assistant-benchmark|ai)
         export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
         export SESSION_SIGNING_KEY="$(openssl rand -hex 32)"
         test_container="grocergenie-test-$(openssl rand -hex 5)"
@@ -94,6 +94,10 @@ case "${1:-}" in
         if [[ "$1" == ai ]]; then
             shift
             backend python -m eval.evaluate "$@"
+        elif [[ "$1" == assistant-benchmark ]]; then
+            shift
+            backend python -m app.db.seed
+            backend python ../scripts/benchmark_assistant.py "$@"
         elif [[ "$1" != test ]]; then
             backend python -m app.db.seed
             start_apps
@@ -103,8 +107,11 @@ case "${1:-}" in
                 voice)
                     export RUN_REAL_VOICE=1
                     backend pytest -o addopts= -m real_voice tests/e2e
-                    backend python ../scripts/benchmark_voice_session.py --url "ws://127.0.0.1:$local_api_port/api/v1/ws/voice" --origin "$FRONTEND_URL" --sessions 1
-                    backend python ../scripts/benchmark_voice_session.py --url "ws://127.0.0.1:$local_api_port/api/v1/ws/voice" --origin "$FRONTEND_URL" --sessions 5
+                    for concurrency in 1 2 5 10 20; do
+                        backend python ../scripts/benchmark_voice_session.py --url "ws://127.0.0.1:$local_api_port/api/v1/ws/voice" --origin "$FRONTEND_URL" --sessions "$concurrency"
+                    done
+                    backend python ../scripts/benchmark_voice_session.py --url "ws://127.0.0.1:$local_api_port/api/v1/ws/voice" --origin "$FRONTEND_URL" --interrupt
+                    backend python ../scripts/benchmark_voice_components.py
                     ;;
                 benchmark) backend python ../scripts/benchmark_catalog.py --url "http://127.0.0.1:$local_api_port" --clients "${BENCHMARK_CLIENTS:-100}" --requests "${BENCHMARK_REQUESTS:-400}" ;;
             esac

@@ -6,7 +6,7 @@ DEV_COMPOSE = docker compose -p grocergenie-dev -f compose.yaml -f compose.dev.y
 AI_ARGS ?= --provider local --subset all
 BROWSERS ?= chromium,firefox,webkit
 
-.PHONY: help setup dev up down logs reset seed lint test verify browsers test-browser test-ai test-voice voice-assets benchmark security container-check
+.PHONY: help setup dev up down logs reset seed lint test verify browsers test-browser test-ai test-voice voice-assets benchmark benchmark-assistant security container-check
 help:
 	@printf '%s\n' 'setup       Install locked dependencies and prepare local credentials' \
 		'dev         Start Vite, FastAPI and a private development database' \
@@ -23,6 +23,7 @@ help:
 		'voice-assets Download the documented local English speech models' \
 		'test-voice  Run the real speech and Chromium microphone fixture checks' \
 		'benchmark   Benchmark a seeded disposable marketplace' \
+		'benchmark-assistant Run isolated assistant workloads and SQL query measurements' \
 		'security    Run Python and npm dependency audits and Bandit' \
 		'container-check Build, start, and scan the runtime images'
 
@@ -85,6 +86,9 @@ test-voice:
 
 benchmark:
 	bash scripts/local.sh benchmark
+
+benchmark-assistant:
+	bash scripts/local.sh assistant-benchmark $(ASSISTANT_BENCHMARK_ARGS)
 
 security:
 	$(UV) bandit -c pyproject.toml -r app

@@ -1,0 +1,1854 @@
+{
+  "baseline_commit": "63c314b4674ea97d20fa30b1b7e0d34d382fdd5b",
+  "power": "AC, charging",
+  "date_utc": "2026-12-09",
+  "baseline": {
+    "catalog_http": [
+      {
+        "cold_request_ms": 27.31510099999923,
+        "cold_request_ok": true,
+        "warmup_failures": 0,
+        "clients": 12,
+        "requests": 240,
+        "failures": 0,
+        "p50_ms": 41.36561600000732,
+        "p95_ms": 107.86649299998885,
+        "responses_per_second": 231.41525939801375,
+        "successful_requests_per_second": 231.41525939801375
+      },
+      {
+        "cold_request_ms": 27.91468700000621,
+        "cold_request_ok": true,
+        "warmup_failures": 0,
+        "clients": 100,
+        "requests": 400,
+        "failures": 0,
+        "p50_ms": 396.6632460000028,
+        "p95_ms": 755.7066020000036,
+        "responses_per_second": 212.92909522505647,
+        "successful_requests_per_second": 212.92909522505647
+      }
+    ],
+    "voice": [
+      {
+        "sessions": 1,
+        "failures": 0,
+        "rejected": 0,
+        "sample_type": "Piper-generated speech",
+        "first_pcm_p50_s": 0.571507739000026,
+        "results": [
+          {
+            "verified": true,
+            "session_start_s": 2.0607999999811e-05,
+            "end_of_speech_to_asr_start_s": 0.38907945799996924,
+            "end_of_speech_to_first_pcm_s": 0.571507739000026,
+            "end_of_speech_to_response_s": 0.5367735390000234,
+            "asr_s": 0.12931668200008062,
+            "response_to_first_pcm_s": 0.0347342000000026,
+            "full_audio_transport_s": 0.5715115360000027,
+            "simulated_playback_completion_s": 1.6296712939999907,
+            "return_to_listening_s": 0.0004560790000596171
+          }
+        ]
+      },
+      {
+        "sessions": 5,
+        "failures": 0,
+        "rejected": 0,
+        "sample_type": "Piper-generated speech",
+        "first_pcm_p50_s": 1.2934957300000178,
+        "results": [
+          {
+            "verified": true,
+            "session_start_s": 2.7500999976837193e-05,
+            "end_of_speech_to_asr_start_s": 0.425082945999975,
+            "end_of_speech_to_first_pcm_s": 1.2934957300000178,
+            "end_of_speech_to_response_s": 0.7820872859999781,
+            "asr_s": 0.31754870999998275,
+            "response_to_first_pcm_s": 0.5114084440000397,
+            "full_audio_transport_s": 1.2935003789999655,
+            "simulated_playback_completion_s": 2.3988303250000627,
+            "return_to_listening_s": 0.001576365000005353
+          },
+          {
+            "verified": true,
+            "session_start_s": 3.5045000004174653e-05,
+            "end_of_speech_to_asr_start_s": 0.4247737299999699,
+            "end_of_speech_to_first_pcm_s": 1.2583010550000608,
+            "end_of_speech_to_response_s": 0.6193078439999908,
+            "asr_s": 0.15572036799994748,
+            "response_to_first_pcm_s": 0.63899321100007,
+            "full_audio_transport_s": 1.2583059739999953,
+            "simulated_playback_completion_s": 2.455228883000018,
+            "return_to_listening_s": 0.000495712999963871
+          },
+          {
+            "verified": true,
+            "session_start_s": 1.473700001497491e-05,
+            "end_of_speech_to_asr_start_s": 0.4258151919999591,
+            "end_of_speech_to_first_pcm_s": 1.285875570999906,
+            "end_of_speech_to_response_s": 0.8726983729999347,
+            "asr_s": 0.4187489319999713,
+            "response_to_first_pcm_s": 0.4131771979999712,
+            "full_audio_transport_s": 1.285879207999983,
+            "simulated_playback_completion_s": 2.436256496999931,
+            "return_to_listening_s": 0.0005453470000702509
+          },
+          {
+            "verified": true,
+            "session_start_s": 5.118999979458749e-06,
+            "end_of_speech_to_asr_start_s": 0.4258241090000183,
+            "end_of_speech_to_first_pcm_s": 1.355163751999953,
+            "end_of_speech_to_response_s": 1.1778268639999396,
+            "asr_s": 0.7227447039999788,
+            "response_to_first_pcm_s": 0.17733688800001346,
+            "full_audio_transport_s": 1.3551665180000327,
+            "simulated_playback_completion_s": 2.43603865099999,
+            "return_to_listening_s": 0.0004931700000270212
+          },
+          {
+            "verified": true,
+            "session_start_s": 7.835000019440486e-06,
+            "end_of_speech_to_asr_start_s": 0.42584155200006535,
+            "end_of_speech_to_first_pcm_s": 1.3251830460000065,
+            "end_of_speech_to_response_s": 1.0169612970000799,
+            "asr_s": 0.5502210089999835,
+            "response_to_first_pcm_s": 0.3082217489999266,
+            "full_audio_transport_s": 1.3251857310000332,
+            "simulated_playback_completion_s": 2.568555972000013,
+            "return_to_listening_s": 0.000898793000033038
+          }
+        ]
+      }
+    ],
+    "deterministic_router": {
+      "scenarios": 136,
+      "routed": 1,
+      "action_matches": 0,
+      "exact_matches": 0
+    },
+    "offline_workflows": {
+      "passed": 59,
+      "scenarios": 59
+    },
+    "canary_component_benchmark": {
+      "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "candidate": "canary",
+      "sample_type": "Piper-generated speech",
+      "tts_load_s": 0.2105596080000396,
+      "asr_load_s": 0.525435896999852,
+      "tts_p50_s": 0.08642137100002856,
+      "asr_p50_s": 0.16902296900002511,
+      "asr_per_utterance_s": [
+        0.18469935000007354,
+        0.12442542599978879,
+        0.220701260000169,
+        0.1533465879999767
+      ],
+      "word_error_rate": 0.09523809523809523,
+      "transcripts": [
+        {
+          "reference": "Find milk under fifty rupees.",
+          "recognized": "Find milk under fifty rupees.",
+          "word_edits": 0
+        },
+        {
+          "reference": "Show my orders.",
+          "recognized": "show my orders.",
+          "word_edits": 0
+        },
+        {
+          "reference": "Add two packages of butter to my cart.",
+          "recognized": "Addd two packages of butter to my cart.",
+          "word_edits": 1
+        },
+        {
+          "reference": "Mark this order as packed.",
+          "recognized": "mark this order is packed.",
+          "word_edits": 1
+        }
+      ]
+    }
+  },
+  "candidate": {
+    "catalog_http": [
+      {
+        "cold_request_ms": 29.94506100000649,
+        "cold_request_ok": true,
+        "warmup_failures": 0,
+        "clients": 12,
+        "requests": 240,
+        "failures": 0,
+        "p50_ms": 38.14503899999977,
+        "p95_ms": 131.66541600000414,
+        "responses_per_second": 241.12854718780414,
+        "successful_requests_per_second": 241.12854718780414
+      },
+      {
+        "cold_request_ms": 27.883301999992227,
+        "cold_request_ok": true,
+        "warmup_failures": 0,
+        "clients": 100,
+        "requests": 400,
+        "failures": 0,
+        "p50_ms": 350.1042289999816,
+        "p95_ms": 655.6969300000048,
+        "responses_per_second": 240.95145121194687,
+        "successful_requests_per_second": 240.95145121194687
+      }
+    ],
+    "voice": [
+      {
+        "sessions": 1,
+        "failures": 0,
+        "rejected": 0,
+        "sample_type": "Piper-generated speech",
+        "first_pcm_p50_s": 0.49026244899994254,
+        "results": [
+          {
+            "verified": true,
+            "session_start_s": 2.5067000024137087e-05,
+            "end_of_speech_to_asr_start_s": 0.29261793599994235,
+            "end_of_speech_to_first_pcm_s": 0.49026244899994254,
+            "end_of_speech_to_response_s": 0.43722492899996723,
+            "asr_s": 0.12525424499995097,
+            "response_to_first_pcm_s": 0.0530375199999753,
+            "full_audio_transport_s": 0.49027593400001024,
+            "simulated_playback_completion_s": 1.6418175280000469,
+            "return_to_listening_s": 0.0004823179999675631
+          }
+        ]
+      },
+      {
+        "sessions": 2,
+        "failures": 0,
+        "rejected": 0,
+        "sample_type": "Piper-generated speech",
+        "first_pcm_p50_s": 0.6015313010000227,
+        "results": [
+          {
+            "verified": true,
+            "session_start_s": 1.0640000027706265e-05,
+            "end_of_speech_to_asr_start_s": 0.26274834499997723,
+            "end_of_speech_to_first_pcm_s": 0.62150116600003,
+            "end_of_speech_to_response_s": 0.5260126069999842,
+            "asr_s": 0.24188468199997715,
+            "response_to_first_pcm_s": 0.09548855900004583,
+            "full_audio_transport_s": 0.6245532699999785,
+            "simulated_playback_completion_s": 1.8296515140000338,
+            "return_to_listening_s": 0.00045469700000921875
+          },
+          {
+            "verified": true,
+            "session_start_s": 2.06089999892356e-05,
+            "end_of_speech_to_asr_start_s": 0.2620476399999916,
+            "end_of_speech_to_first_pcm_s": 0.5815614360000154,
+            "end_of_speech_to_response_s": 0.41623048200005996,
+            "asr_s": 0.1094695330000377,
+            "response_to_first_pcm_s": 0.16533095399995545,
+            "full_audio_transport_s": 0.6244418019999785,
+            "simulated_playback_completion_s": 1.6982321990000173,
+            "return_to_listening_s": 0.000579559000016161
+          }
+        ]
+      },
+      {
+        "sessions": 5,
+        "failures": 0,
+        "rejected": 0,
+        "sample_type": "Piper-generated speech",
+        "first_pcm_p50_s": 1.0273126609999963,
+        "results": [
+          {
+            "verified": true,
+            "session_start_s": 8.937000075093238e-06,
+            "end_of_speech_to_asr_start_s": 0.3292606420000084,
+            "end_of_speech_to_first_pcm_s": 1.0263383760000124,
+            "end_of_speech_to_response_s": 0.60694764699997,
+            "asr_s": 0.2106392320000623,
+            "response_to_first_pcm_s": 0.4193907290000425,
+            "full_audio_transport_s": 1.1241886820000673,
+            "simulated_playback_completion_s": 2.060934155000041,
+            "return_to_listening_s": 0.0005425800000011805
+          },
+          {
+            "verified": true,
+            "session_start_s": 2.440499997646839e-05,
+            "end_of_speech_to_asr_start_s": 0.32871094100005394,
+            "end_of_speech_to_first_pcm_s": 0.9928106230000822,
+            "end_of_speech_to_response_s": 0.46917005000000245,
+            "asr_s": 0.1107123080000747,
+            "response_to_first_pcm_s": 0.5236405730000797,
+            "full_audio_transport_s": 1.1239456490000066,
+            "simulated_playback_completion_s": 2.154334406000089,
+            "return_to_listening_s": 0.0009176689999321752
+          },
+          {
+            "verified": true,
+            "session_start_s": 2.1831000026395486e-05,
+            "end_of_speech_to_asr_start_s": 0.33642412500000773,
+            "end_of_speech_to_first_pcm_s": 1.0273126609999963,
+            "end_of_speech_to_response_s": 0.6844223919999877,
+            "asr_s": 0.29694927000002735,
+            "response_to_first_pcm_s": 0.34289026900000863,
+            "full_audio_transport_s": 1.0928068160000066,
+            "simulated_playback_completion_s": 2.200404394999964,
+            "return_to_listening_s": 0.0005215610000277593
+          },
+          {
+            "verified": true,
+            "session_start_s": 6.953000024623179e-06,
+            "end_of_speech_to_asr_start_s": 0.33650498600002265,
+            "end_of_speech_to_first_pcm_s": 1.0918176040000844,
+            "end_of_speech_to_response_s": 0.9501817730000539,
+            "asr_s": 0.5635110859999486,
+            "response_to_first_pcm_s": 0.14163583100003052,
+            "full_audio_transport_s": 1.093180041000096,
+            "simulated_playback_completion_s": 2.230519794000088,
+            "return_to_listening_s": 0.0006081010000116294
+          },
+          {
+            "verified": true,
+            "session_start_s": 7.473999971807643e-06,
+            "end_of_speech_to_asr_start_s": 0.3364628059999859,
+            "end_of_speech_to_first_pcm_s": 1.0619676090000212,
+            "end_of_speech_to_response_s": 0.8069223389999252,
+            "asr_s": 0.44210963299997275,
+            "response_to_first_pcm_s": 0.255045270000096,
+            "full_audio_transport_s": 1.0929697179999494,
+            "simulated_playback_completion_s": 2.234832722999954,
+            "return_to_listening_s": 0.0003972499999918
+          }
+        ]
+      },
+      {
+        "sessions": 10,
+        "failures": 0,
+        "rejected": 5,
+        "sample_type": "Piper-generated speech",
+        "first_pcm_p50_s": 1.00141229999997,
+        "results": [
+          {
+            "verified": true,
+            "session_start_s": 6.362000021908898e-06,
+            "end_of_speech_to_asr_start_s": 0.32729305199995906,
+            "end_of_speech_to_first_pcm_s": 1.00141229999997,
+            "end_of_speech_to_response_s": 0.6693054659999689,
+            "asr_s": 0.3213327250000475,
+            "response_to_first_pcm_s": 0.33210683400000107,
+            "full_audio_transport_s": 1.0599321409999902,
+            "simulated_playback_completion_s": 2.10469298299995,
+            "return_to_listening_s": 0.0004900320000160718
+          },
+          {
+            "verified": true,
+            "session_start_s": 3.776000005473179e-05,
+            "end_of_speech_to_asr_start_s": 0.32643142799997804,
+            "end_of_speech_to_first_pcm_s": 0.9442396389999885,
+            "end_of_speech_to_response_s": 0.45921985500001483,
+            "asr_s": 0.10170263299994531,
+            "response_to_first_pcm_s": 0.4850197839999737,
+            "full_audio_transport_s": 1.0595725210000637,
+            "simulated_playback_completion_s": 2.071347870000068,
+            "return_to_listening_s": 0.0005162309998922865
+          },
+          {
+            "verified": true,
+            "session_start_s": 8.505999971930578e-06,
+            "end_of_speech_to_asr_start_s": 0.32722092800008795,
+            "end_of_speech_to_first_pcm_s": 0.9722167460000719,
+            "end_of_speech_to_response_s": 0.5471331790000704,
+            "asr_s": 0.203850870999986,
+            "response_to_first_pcm_s": 0.4250835670000015,
+            "full_audio_transport_s": 1.0597535990000324,
+            "simulated_playback_completion_s": 2.0425567640000963,
+            "return_to_listening_s": 0.0008836759999439892
+          },
+          {
+            "verified": true,
+            "session_start_s": 6.632999998146261e-06,
+            "end_of_speech_to_asr_start_s": 0.32725893899998937,
+            "end_of_speech_to_first_pcm_s": 1.032359047,
+            "end_of_speech_to_response_s": 0.7918691300000091,
+            "asr_s": 0.44102529400004187,
+            "response_to_first_pcm_s": 0.24048991699999078,
+            "full_audio_transport_s": 1.060089574000017,
+            "simulated_playback_completion_s": 2.2637904580000168,
+            "return_to_listening_s": 0.0005431029999272141
+          },
+          {
+            "verified": true,
+            "session_start_s": 4.88900002437731e-06,
+            "end_of_speech_to_asr_start_s": 0.32726002100002916,
+            "end_of_speech_to_first_pcm_s": 1.0591685589999997,
+            "end_of_speech_to_response_s": 0.903399090999983,
+            "asr_s": 0.5643696140000429,
+            "response_to_first_pcm_s": 0.1557694680000168,
+            "full_audio_transport_s": 1.0602442009999322,
+            "simulated_playback_completion_s": 2.104456261999985,
+            "return_to_listening_s": 0.0005326020000211429
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          }
+        ]
+      },
+      {
+        "sessions": 20,
+        "failures": 0,
+        "rejected": 15,
+        "sample_type": "Piper-generated speech",
+        "first_pcm_p50_s": 0.9161937179999313,
+        "results": [
+          {
+            "verified": true,
+            "session_start_s": 5.5002999943098985e-05,
+            "end_of_speech_to_asr_start_s": 0.2615187750000132,
+            "end_of_speech_to_first_pcm_s": 0.8603470550000338,
+            "end_of_speech_to_response_s": 0.4184481350000624,
+            "asr_s": 0.11184998600003837,
+            "response_to_first_pcm_s": 0.44189891999997144,
+            "full_audio_transport_s": 0.9723936500000718,
+            "simulated_playback_completion_s": 1.9999332560000767,
+            "return_to_listening_s": 0.000602230999902531
+          },
+          {
+            "verified": true,
+            "session_start_s": 1.2042999969708035e-05,
+            "end_of_speech_to_asr_start_s": 0.2616633950000278,
+            "end_of_speech_to_first_pcm_s": 0.8892085190000216,
+            "end_of_speech_to_response_s": 0.5023305019999498,
+            "asr_s": 0.2289753649999966,
+            "response_to_first_pcm_s": 0.38687801700007185,
+            "full_audio_transport_s": 0.9723547380000355,
+            "simulated_playback_completion_s": 2.0509011719999535,
+            "return_to_listening_s": 0.0003161590000217984
+          },
+          {
+            "verified": true,
+            "session_start_s": 8.665999985169037e-06,
+            "end_of_speech_to_asr_start_s": 0.26168210999992425,
+            "end_of_speech_to_first_pcm_s": 0.9161937179999313,
+            "end_of_speech_to_response_s": 0.6210107169999901,
+            "asr_s": 0.34340765199999623,
+            "response_to_first_pcm_s": 0.2951830009999412,
+            "full_audio_transport_s": 0.9724395360000244,
+            "simulated_playback_completion_s": 2.0789713919999713,
+            "return_to_listening_s": 0.000581673000056071
+          },
+          {
+            "verified": true,
+            "session_start_s": 6.422000069505884e-06,
+            "end_of_speech_to_asr_start_s": 0.26164723500005493,
+            "end_of_speech_to_first_pcm_s": 0.9461836630000562,
+            "end_of_speech_to_response_s": 0.7224105250001003,
+            "asr_s": 0.4424648149999939,
+            "response_to_first_pcm_s": 0.2237731379999559,
+            "full_audio_transport_s": 0.9725470160000214,
+            "simulated_playback_completion_s": 2.038019314000053,
+            "return_to_listening_s": 0.0003747179999891159
+          },
+          {
+            "verified": true,
+            "session_start_s": 1.2092999895685352e-05,
+            "end_of_speech_to_asr_start_s": 0.27193780800007517,
+            "end_of_speech_to_first_pcm_s": 0.9698063710000042,
+            "end_of_speech_to_response_s": 0.8160151460000407,
+            "asr_s": 0.5311832369999365,
+            "response_to_first_pcm_s": 0.15379122499996356,
+            "full_audio_transport_s": 0.9701745870000877,
+            "simulated_playback_completion_s": 2.1900714320000816,
+            "return_to_listening_s": 0.0008015229999500662
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          },
+          {
+            "verified": false,
+            "rejected": true,
+            "http_status": 403
+          }
+        ]
+      },
+      {
+        "sessions": 1,
+        "failures": 0,
+        "rejected": 0,
+        "sample_type": "Piper-generated speech",
+        "first_pcm_p50_s": null,
+        "results": [
+          {
+            "verified": true,
+            "interrupt_ack_s": 0.0004180390000101397
+          }
+        ]
+      }
+    ],
+    "assistant_benchmark": {
+      "catalog": {
+        "products": 10000,
+        "trigram_index_bytes": 1261568,
+        "exact": {
+          "latency": {
+            "n": 30,
+            "min_ms": 3.82,
+            "mean_ms": 4.52,
+            "p50_ms": 4.29,
+            "p90_ms": 4.95,
+            "p95_ms": 5.14,
+            "p99_ms": null,
+            "max_ms": 10.74
+          },
+          "first_ms": 10.74,
+          "rows": 20,
+          "plan": [
+            {
+              "Plan": {
+                "Node Type": "Limit",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 1765.14,
+                "Total Cost": 1765.19,
+                "Plan Rows": 20,
+                "Plan Width": 811,
+                "Plans": [
+                  {
+                    "Node Type": "Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 1765.14,
+                    "Total Cost": 1766.14,
+                    "Plan Rows": 400,
+                    "Plan Width": 811,
+                    "Sort Key": [
+                      "((lower((name)::text) = 'almonds'::text)) DESC",
+                      "(ts_rank(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)), '''almonds'''::tsquery)) DESC"
+                    ],
+                    "Plans": [
+                      {
+                        "Node Type": "Bitmap Heap Scan",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Relation Name": "products",
+                        "Alias": "products",
+                        "Startup Cost": 1132.64,
+                        "Total Cost": 1754.5,
+                        "Plan Rows": 400,
+                        "Plan Width": 811,
+                        "Recheck Cond": "(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)) @@ '''almonds'''::tsquery)",
+                        "Filter": "(is_active IS TRUE)",
+                        "Plans": [
+                          {
+                            "Node Type": "Bitmap Index Scan",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Index Name": "ix_products_search",
+                            "Startup Cost": 0.0,
+                            "Total Cost": 1132.54,
+                            "Plan Rows": 400,
+                            "Plan Width": 0,
+                            "Index Cond": "(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)) @@ '''almonds'''::tsquery)"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "full_text": {
+          "latency": {
+            "n": 30,
+            "min_ms": 4.18,
+            "mean_ms": 4.74,
+            "p50_ms": 4.49,
+            "p90_ms": 5.43,
+            "p95_ms": 5.93,
+            "p99_ms": null,
+            "max_ms": 6.79
+          },
+          "first_ms": 6.79,
+          "rows": 20,
+          "plan": [
+            {
+              "Plan": {
+                "Node Type": "Limit",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 1765.54,
+                "Total Cost": 1765.59,
+                "Plan Rows": 20,
+                "Plan Width": 811,
+                "Plans": [
+                  {
+                    "Node Type": "Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 1765.54,
+                    "Total Cost": 1766.54,
+                    "Plan Rows": 398,
+                    "Plan Width": 811,
+                    "Sort Key": [
+                      "((lower((name)::text) = 'milk'::text)) DESC",
+                      "(ts_rank(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)), '''milk'''::tsquery)) DESC"
+                    ],
+                    "Plans": [
+                      {
+                        "Node Type": "Bitmap Heap Scan",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Relation Name": "products",
+                        "Alias": "products",
+                        "Startup Cost": 1132.64,
+                        "Total Cost": 1754.95,
+                        "Plan Rows": 398,
+                        "Plan Width": 811,
+                        "Recheck Cond": "(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)) @@ '''milk'''::tsquery)",
+                        "Filter": "((is_active IS TRUE) AND (stock >= 1))",
+                        "Plans": [
+                          {
+                            "Node Type": "Bitmap Index Scan",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Index Name": "ix_products_search",
+                            "Startup Cost": 0.0,
+                            "Total Cost": 1132.54,
+                            "Plan Rows": 400,
+                            "Plan Width": 0,
+                            "Index Cond": "(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)) @@ '''milk'''::tsquery)"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "filtered": {
+          "latency": {
+            "n": 30,
+            "min_ms": 3.12,
+            "mean_ms": 3.65,
+            "p50_ms": 3.55,
+            "p90_ms": 4.19,
+            "p95_ms": 4.38,
+            "p99_ms": null,
+            "max_ms": 5.35
+          },
+          "first_ms": 5.35,
+          "rows": 20,
+          "plan": [
+            {
+              "Plan": {
+                "Node Type": "Limit",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 1705.77,
+                "Total Cost": 1705.82,
+                "Plan Rows": 20,
+                "Plan Width": 811,
+                "Plans": [
+                  {
+                    "Node Type": "Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 1705.77,
+                    "Total Cost": 1706.26,
+                    "Plan Rows": 195,
+                    "Plan Width": 811,
+                    "Sort Key": [
+                      "((lower((name)::text) = 'milk'::text)) DESC",
+                      "(ts_rank(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)), '''milk'''::tsquery)) DESC"
+                    ],
+                    "Plans": [
+                      {
+                        "Node Type": "Bitmap Heap Scan",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Relation Name": "products",
+                        "Alias": "products",
+                        "Startup Cost": 1132.59,
+                        "Total Cost": 1700.58,
+                        "Plan Rows": 195,
+                        "Plan Width": 811,
+                        "Recheck Cond": "(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)) @@ '''milk'''::tsquery)",
+                        "Filter": "((is_active IS TRUE) AND (stock >= 1) AND (price <= '100'::numeric))",
+                        "Plans": [
+                          {
+                            "Node Type": "Bitmap Index Scan",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Index Name": "ix_products_search",
+                            "Startup Cost": 0.0,
+                            "Total Cost": 1132.54,
+                            "Plan Rows": 400,
+                            "Plan Width": 0,
+                            "Index Cond": "(to_tsvector('simple'::regconfig, (((((((name)::text || ' '::text) || (brand)::text) || ' '::text) || (category)::text) || ' '::text) || description)) @@ '''milk'''::tsquery)"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "fuzzy": {
+          "latency": {
+            "n": 30,
+            "min_ms": 1.88,
+            "mean_ms": 2.58,
+            "p50_ms": 2.36,
+            "p90_ms": 3.0,
+            "p95_ms": 4.2,
+            "p99_ms": null,
+            "max_ms": 7.54
+          },
+          "first_ms": 7.54,
+          "rows": 20,
+          "plan": [
+            {
+              "Plan": {
+                "Node Type": "Limit",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 9.04,
+                "Total Cost": 170.84,
+                "Plan Rows": 20,
+                "Plan Width": 810,
+                "Plans": [
+                  {
+                    "Node Type": "Incremental Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 9.04,
+                    "Total Cost": 170.84,
+                    "Plan Rows": 20,
+                    "Plan Width": 810,
+                    "Sort Key": [
+                      "anon_1.distance",
+                      "products.name",
+                      "products.id"
+                    ],
+                    "Presorted Key": [
+                      "anon_1.distance"
+                    ],
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Join Type": "Inner",
+                        "Startup Cost": 0.56,
+                        "Total Cost": 169.94,
+                        "Plan Rows": 20,
+                        "Plan Width": 810,
+                        "Inner Unique": true,
+                        "Plans": [
+                          {
+                            "Node Type": "Subquery Scan",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Alias": "anon_1",
+                            "Startup Cost": 0.28,
+                            "Total Cost": 15.89,
+                            "Plan Rows": 20,
+                            "Plan Width": 20,
+                            "Filter": "(anon_1.distance <= '0.6'::double precision)",
+                            "Plans": [
+                              {
+                                "Node Type": "Limit",
+                                "Parent Relationship": "Subquery",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Startup Cost": 0.28,
+                                "Total Cost": 15.14,
+                                "Plan Rows": 60,
+                                "Plan Width": 20,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Index Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Scan Direction": "Forward",
+                                    "Index Name": "ix_products_name_brand_trgm",
+                                    "Relation Name": "products",
+                                    "Alias": "products_1",
+                                    "Startup Cost": 0.28,
+                                    "Total Cost": 2463.7,
+                                    "Plan Rows": 9942,
+                                    "Plan Width": 20,
+                                    "Order By": "(lower((((brand)::text || ' '::text) || (name)::text)) <->> 'milkk'::text)",
+                                    "Filter": "(stock >= 1)"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Parent Relationship": "Inner",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Scan Direction": "Forward",
+                            "Index Name": "ix_products_id",
+                            "Relation Name": "products",
+                            "Alias": "products",
+                            "Startup Cost": 0.29,
+                            "Total Cost": 7.7,
+                            "Plan Rows": 1,
+                            "Plan Width": 806,
+                            "Index Cond": "(id = anon_1.id)"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "fuzzy_no_match": {
+          "latency": {
+            "n": 30,
+            "min_ms": 1.88,
+            "mean_ms": 2.34,
+            "p50_ms": 2.28,
+            "p90_ms": 2.9,
+            "p95_ms": 2.97,
+            "p99_ms": null,
+            "max_ms": 3.17
+          },
+          "first_ms": 2.31,
+          "rows": 0,
+          "plan": [
+            {
+              "Plan": {
+                "Node Type": "Limit",
+                "Parallel Aware": false,
+                "Async Capable": false,
+                "Startup Cost": 9.04,
+                "Total Cost": 170.84,
+                "Plan Rows": 20,
+                "Plan Width": 810,
+                "Plans": [
+                  {
+                    "Node Type": "Incremental Sort",
+                    "Parent Relationship": "Outer",
+                    "Parallel Aware": false,
+                    "Async Capable": false,
+                    "Startup Cost": 9.04,
+                    "Total Cost": 170.84,
+                    "Plan Rows": 20,
+                    "Plan Width": 810,
+                    "Sort Key": [
+                      "anon_1.distance",
+                      "products.name",
+                      "products.id"
+                    ],
+                    "Presorted Key": [
+                      "anon_1.distance"
+                    ],
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Parent Relationship": "Outer",
+                        "Parallel Aware": false,
+                        "Async Capable": false,
+                        "Join Type": "Inner",
+                        "Startup Cost": 0.56,
+                        "Total Cost": 169.94,
+                        "Plan Rows": 20,
+                        "Plan Width": 810,
+                        "Inner Unique": true,
+                        "Plans": [
+                          {
+                            "Node Type": "Subquery Scan",
+                            "Parent Relationship": "Outer",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Alias": "anon_1",
+                            "Startup Cost": 0.28,
+                            "Total Cost": 15.89,
+                            "Plan Rows": 20,
+                            "Plan Width": 20,
+                            "Filter": "(anon_1.distance <= '0.6'::double precision)",
+                            "Plans": [
+                              {
+                                "Node Type": "Limit",
+                                "Parent Relationship": "Subquery",
+                                "Parallel Aware": false,
+                                "Async Capable": false,
+                                "Startup Cost": 0.28,
+                                "Total Cost": 15.14,
+                                "Plan Rows": 60,
+                                "Plan Width": 20,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Index Scan",
+                                    "Parent Relationship": "Outer",
+                                    "Parallel Aware": false,
+                                    "Async Capable": false,
+                                    "Scan Direction": "Forward",
+                                    "Index Name": "ix_products_name_brand_trgm",
+                                    "Relation Name": "products",
+                                    "Alias": "products_1",
+                                    "Startup Cost": 0.28,
+                                    "Total Cost": 2463.7,
+                                    "Plan Rows": 9942,
+                                    "Plan Width": 20,
+                                    "Order By": "(lower((((brand)::text || ' '::text) || (name)::text)) <->> 'mlik'::text)",
+                                    "Filter": "(stock >= 1)"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Parent Relationship": "Inner",
+                            "Parallel Aware": false,
+                            "Async Capable": false,
+                            "Scan Direction": "Forward",
+                            "Index Name": "ix_products_id",
+                            "Relation Name": "products",
+                            "Alias": "products",
+                            "Startup Cost": 0.29,
+                            "Total Cost": 7.7,
+                            "Plan Rows": 1,
+                            "Plan Width": 806,
+                            "Index Cond": "(id = anon_1.id)"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inventory": [
+        {
+          "clients": 1,
+          "increments": 3,
+          "initial_stock": 20,
+          "final_stock": 23,
+          "latency": {
+            "n": 3,
+            "min_ms": 2.74,
+            "mean_ms": 4.33,
+            "p50_ms": 2.85,
+            "p90_ms": null,
+            "p95_ms": null,
+            "p99_ms": null,
+            "max_ms": 7.41
+          },
+          "increments_per_second": 229.03
+        },
+        {
+          "clients": 2,
+          "increments": 6,
+          "initial_stock": 20,
+          "final_stock": 26,
+          "latency": {
+            "n": 6,
+            "min_ms": 3.44,
+            "mean_ms": 11.63,
+            "p50_ms": 4.48,
+            "p90_ms": null,
+            "p95_ms": null,
+            "p99_ms": null,
+            "max_ms": 36.3
+          },
+          "increments_per_second": 130.26
+        },
+        {
+          "clients": 5,
+          "increments": 15,
+          "initial_stock": 20,
+          "final_stock": 35,
+          "latency": {
+            "n": 15,
+            "min_ms": 3.94,
+            "mean_ms": 25.11,
+            "p50_ms": 10.87,
+            "p90_ms": 66.93,
+            "p95_ms": null,
+            "p99_ms": null,
+            "max_ms": 70.0
+          },
+          "increments_per_second": 155.11
+        },
+        {
+          "clients": 10,
+          "increments": 30,
+          "initial_stock": 20,
+          "final_stock": 50,
+          "latency": {
+            "n": 30,
+            "min_ms": 5.41,
+            "mean_ms": 47.09,
+            "p50_ms": 16.82,
+            "p90_ms": 114.47,
+            "p95_ms": 132.57,
+            "p99_ms": null,
+            "max_ms": 150.88
+          },
+          "increments_per_second": 150.31
+        },
+        {
+          "clients": 20,
+          "increments": 60,
+          "initial_stock": 20,
+          "final_stock": 80,
+          "latency": {
+            "n": 60,
+            "min_ms": 65.94,
+            "mean_ms": 102.08,
+            "p50_ms": 101.26,
+            "p90_ms": 126.08,
+            "p95_ms": 134.6,
+            "p99_ms": null,
+            "max_ms": 139.86
+          },
+          "increments_per_second": 142.92
+        }
+      ],
+      "workloads": [
+        {
+          "clients": 1,
+          "repetitions": 3,
+          "turns_per_second": 38.22,
+          "outcomes": {
+            "success": 27
+          },
+          "routes": {
+            "deterministic": 18,
+            "confirmation": 9
+          },
+          "latency": {
+            "deterministic_read": {
+              "n": 3,
+              "min_ms": 11.67,
+              "mean_ms": 22.52,
+              "p50_ms": 14.02,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 41.88
+            },
+            "search": {
+              "n": 3,
+              "min_ms": 16.99,
+              "mean_ms": 24.35,
+              "p50_ms": 18.23,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 37.85
+            },
+            "contextual_read": {
+              "n": 3,
+              "min_ms": 12.53,
+              "mean_ms": 20.35,
+              "p50_ms": 14.04,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 34.49
+            },
+            "mutation_preview": {
+              "n": 3,
+              "min_ms": 20.28,
+              "mean_ms": 33.49,
+              "p50_ms": 34.68,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 45.5
+            },
+            "confirmation": {
+              "n": 6,
+              "min_ms": 15.95,
+              "mean_ms": 19.66,
+              "p50_ms": 19.81,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 23.38
+            },
+            "multi_action_preview": {
+              "n": 3,
+              "min_ms": 30.77,
+              "mean_ms": 36.65,
+              "p50_ms": 38.87,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 40.31
+            },
+            "checkout_preview": {
+              "n": 3,
+              "min_ms": 17.03,
+              "mean_ms": 25.25,
+              "p50_ms": 26.14,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 32.6
+            },
+            "checkout_confirmation": {
+              "n": 3,
+              "min_ms": 18.85,
+              "mean_ms": 32.73,
+              "p50_ms": 37.44,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 41.89
+            }
+          }
+        },
+        {
+          "clients": 2,
+          "repetitions": 3,
+          "turns_per_second": 89.38,
+          "outcomes": {
+            "success": 54
+          },
+          "routes": {
+            "deterministic": 36,
+            "confirmation": 18
+          },
+          "latency": {
+            "deterministic_read": {
+              "n": 6,
+              "min_ms": 12.57,
+              "mean_ms": 13.67,
+              "p50_ms": 13.75,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 14.37
+            },
+            "search": {
+              "n": 6,
+              "min_ms": 15.51,
+              "mean_ms": 18.41,
+              "p50_ms": 17.03,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 22.87
+            },
+            "contextual_read": {
+              "n": 6,
+              "min_ms": 11.88,
+              "mean_ms": 12.7,
+              "p50_ms": 12.49,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 14.46
+            },
+            "mutation_preview": {
+              "n": 6,
+              "min_ms": 24.5,
+              "mean_ms": 30.1,
+              "p50_ms": 29.49,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 37.75
+            },
+            "confirmation": {
+              "n": 12,
+              "min_ms": 14.88,
+              "mean_ms": 18.98,
+              "p50_ms": 18.45,
+              "p90_ms": 23.98,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 24.4
+            },
+            "multi_action_preview": {
+              "n": 6,
+              "min_ms": 30.61,
+              "mean_ms": 33.74,
+              "p50_ms": 32.49,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 39.92
+            },
+            "checkout_preview": {
+              "n": 6,
+              "min_ms": 19.62,
+              "mean_ms": 21.26,
+              "p50_ms": 21.01,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 23.86
+            },
+            "checkout_confirmation": {
+              "n": 6,
+              "min_ms": 18.32,
+              "mean_ms": 26.86,
+              "p50_ms": 27.27,
+              "p90_ms": null,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 33.98
+            }
+          }
+        },
+        {
+          "clients": 5,
+          "repetitions": 3,
+          "turns_per_second": 116.52,
+          "outcomes": {
+            "success": 135
+          },
+          "routes": {
+            "deterministic": 90,
+            "confirmation": 45
+          },
+          "latency": {
+            "deterministic_read": {
+              "n": 15,
+              "min_ms": 20.69,
+              "mean_ms": 22.1,
+              "p50_ms": 22.02,
+              "p90_ms": 23.61,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 23.73
+            },
+            "search": {
+              "n": 15,
+              "min_ms": 21.85,
+              "mean_ms": 26.49,
+              "p50_ms": 26.74,
+              "p90_ms": 29.21,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 29.28
+            },
+            "contextual_read": {
+              "n": 15,
+              "min_ms": 21.7,
+              "mean_ms": 24.77,
+              "p50_ms": 25.3,
+              "p90_ms": 26.59,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 27.29
+            },
+            "mutation_preview": {
+              "n": 15,
+              "min_ms": 33.37,
+              "mean_ms": 46.32,
+              "p50_ms": 47.5,
+              "p90_ms": 55.88,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 60.73
+            },
+            "confirmation": {
+              "n": 30,
+              "min_ms": 30.48,
+              "mean_ms": 45.74,
+              "p50_ms": 46.46,
+              "p90_ms": 55.12,
+              "p95_ms": 55.75,
+              "p99_ms": null,
+              "max_ms": 58.1
+            },
+            "multi_action_preview": {
+              "n": 15,
+              "min_ms": 49.18,
+              "mean_ms": 59.52,
+              "p50_ms": 58.45,
+              "p90_ms": 71.21,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 72.98
+            },
+            "checkout_preview": {
+              "n": 15,
+              "min_ms": 34.34,
+              "mean_ms": 45.66,
+              "p50_ms": 45.66,
+              "p90_ms": 52.73,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 55.86
+            },
+            "checkout_confirmation": {
+              "n": 15,
+              "min_ms": 24.33,
+              "mean_ms": 44.88,
+              "p50_ms": 45.94,
+              "p90_ms": 52.26,
+              "p95_ms": null,
+              "p99_ms": null,
+              "max_ms": 78.51
+            }
+          }
+        },
+        {
+          "clients": 10,
+          "repetitions": 3,
+          "turns_per_second": 120.22,
+          "outcomes": {
+            "success": 270
+          },
+          "routes": {
+            "deterministic": 180,
+            "confirmation": 90
+          },
+          "latency": {
+            "deterministic_read": {
+              "n": 30,
+              "min_ms": 35.44,
+              "mean_ms": 38.53,
+              "p50_ms": 38.55,
+              "p90_ms": 40.02,
+              "p95_ms": 41.8,
+              "p99_ms": null,
+              "max_ms": 41.98
+            },
+            "search": {
+              "n": 30,
+              "min_ms": 40.37,
+              "mean_ms": 50.13,
+              "p50_ms": 49.79,
+              "p90_ms": 54.54,
+              "p95_ms": 58.0,
+              "p99_ms": null,
+              "max_ms": 59.5
+            },
+            "contextual_read": {
+              "n": 30,
+              "min_ms": 45.83,
+              "mean_ms": 48.34,
+              "p50_ms": 48.06,
+              "p90_ms": 51.05,
+              "p95_ms": 51.27,
+              "p99_ms": null,
+              "max_ms": 51.59
+            },
+            "mutation_preview": {
+              "n": 30,
+              "min_ms": 49.85,
+              "mean_ms": 104.6,
+              "p50_ms": 98.21,
+              "p90_ms": 156.61,
+              "p95_ms": 171.55,
+              "p99_ms": null,
+              "max_ms": 172.03
+            },
+            "confirmation": {
+              "n": 60,
+              "min_ms": 65.46,
+              "mean_ms": 94.32,
+              "p50_ms": 96.22,
+              "p90_ms": 112.81,
+              "p95_ms": 116.12,
+              "p99_ms": null,
+              "max_ms": 119.99
+            },
+            "multi_action_preview": {
+              "n": 30,
+              "min_ms": 103.31,
+              "mean_ms": 109.13,
+              "p50_ms": 109.11,
+              "p90_ms": 112.02,
+              "p95_ms": 117.64,
+              "p99_ms": null,
+              "max_ms": 122.62
+            },
+            "checkout_preview": {
+              "n": 30,
+              "min_ms": 65.59,
+              "mean_ms": 92.52,
+              "p50_ms": 92.05,
+              "p90_ms": 109.78,
+              "p95_ms": 114.58,
+              "p99_ms": null,
+              "max_ms": 117.16
+            },
+            "checkout_confirmation": {
+              "n": 30,
+              "min_ms": 31.33,
+              "mean_ms": 75.9,
+              "p50_ms": 77.06,
+              "p90_ms": 106.98,
+              "p95_ms": 109.93,
+              "p99_ms": null,
+              "max_ms": 110.7
+            }
+          }
+        },
+        {
+          "clients": 20,
+          "repetitions": 3,
+          "turns_per_second": 104.74,
+          "outcomes": {
+            "success": 540
+          },
+          "routes": {
+            "deterministic": 360,
+            "confirmation": 180
+          },
+          "latency": {
+            "deterministic_read": {
+              "n": 60,
+              "min_ms": 112.5,
+              "mean_ms": 166.83,
+              "p50_ms": 158.32,
+              "p90_ms": 215.45,
+              "p95_ms": 232.9,
+              "p99_ms": null,
+              "max_ms": 241.57
+            },
+            "search": {
+              "n": 60,
+              "min_ms": 81.47,
+              "mean_ms": 114.73,
+              "p50_ms": 115.1,
+              "p90_ms": 135.72,
+              "p95_ms": 141.29,
+              "p99_ms": null,
+              "max_ms": 158.63
+            },
+            "contextual_read": {
+              "n": 60,
+              "min_ms": 84.39,
+              "mean_ms": 104.44,
+              "p50_ms": 103.89,
+              "p90_ms": 118.33,
+              "p95_ms": 130.75,
+              "p99_ms": null,
+              "max_ms": 145.24
+            },
+            "mutation_preview": {
+              "n": 60,
+              "min_ms": 120.59,
+              "mean_ms": 184.83,
+              "p50_ms": 185.64,
+              "p90_ms": 215.82,
+              "p95_ms": 223.72,
+              "p99_ms": null,
+              "max_ms": 315.75
+            },
+            "confirmation": {
+              "n": 120,
+              "min_ms": 128.12,
+              "mean_ms": 203.94,
+              "p50_ms": 210.18,
+              "p90_ms": 237.3,
+              "p95_ms": 240.11,
+              "p99_ms": 245.44,
+              "max_ms": 261.18
+            },
+            "multi_action_preview": {
+              "n": 60,
+              "min_ms": 219.17,
+              "mean_ms": 238.37,
+              "p50_ms": 235.59,
+              "p90_ms": 248.34,
+              "p95_ms": 257.3,
+              "p99_ms": null,
+              "max_ms": 308.38
+            },
+            "checkout_preview": {
+              "n": 60,
+              "min_ms": 125.31,
+              "mean_ms": 210.73,
+              "p50_ms": 206.15,
+              "p90_ms": 254.83,
+              "p95_ms": 278.36,
+              "p99_ms": null,
+              "max_ms": 295.44
+            },
+            "checkout_confirmation": {
+              "n": 60,
+              "min_ms": 35.62,
+              "mean_ms": 175.49,
+              "p50_ms": 186.5,
+              "p90_ms": 248.84,
+              "p95_ms": 269.99,
+              "p99_ms": null,
+              "max_ms": 285.64
+            }
+          }
+        }
+      ]
+    },
+    "offline_evaluation": {
+      "provider_status": "disabled",
+      "extraction": {
+        "routing": {
+          "abstained": 111,
+          "deterministic": 25
+        },
+        "scenarios": 136,
+        "action_matches": 24,
+        "passed": 23,
+        "invalid_or_unavailable": 111,
+        "first_request_ms": 0.99,
+        "warm_p50_ms": 0,
+        "warm_p95_ms": 0
+      },
+      "tasks": {
+        "routing": {
+          "confirmation": 31,
+          "deterministic": 101
+        },
+        "scenarios": 59,
+        "action_matches": 0,
+        "passed": 59,
+        "invalid_or_unavailable": 0,
+        "first_request_ms": 93,
+        "warm_p50_ms": 14,
+        "warm_p95_ms": 24
+      },
+      "model_workflows": {
+        "routing": {},
+        "scenarios": 0,
+        "action_matches": 0,
+        "passed": 0,
+        "invalid_or_unavailable": 0,
+        "first_request_ms": null,
+        "warm_p50_ms": null,
+        "warm_p95_ms": null
+      }
+    },
+    "live_local_evaluation": {
+      "provider_status": "ConnectTimeout",
+      "model": "qwen3:4b-instruct",
+      "server_version": null,
+      "resident_model": null,
+      "extraction": {
+        "routing": {},
+        "scenarios": 0,
+        "action_matches": 0,
+        "passed": 0,
+        "invalid_or_unavailable": 0,
+        "first_request_ms": null,
+        "warm_p50_ms": null,
+        "warm_p95_ms": null
+      },
+      "tasks": {
+        "routing": {
+          "confirmation": 36,
+          "deterministic": 102,
+          "provider_unavailable": 11
+        },
+        "scenarios": 71,
+        "action_matches": 0,
+        "passed": 60,
+        "invalid_or_unavailable": 0,
+        "first_request_ms": 58,
+        "warm_p50_ms": 8,
+        "warm_p95_ms": 14
+      },
+      "model_workflows": {
+        "routing": {
+          "confirmation": 5,
+          "deterministic": 1,
+          "provider_unavailable": 11
+        },
+        "scenarios": 12,
+        "action_matches": 0,
+        "passed": 1,
+        "invalid_or_unavailable": 0,
+        "first_request_ms": 6,
+        "warm_p50_ms": 6,
+        "warm_p95_ms": 11
+      }
+    },
+    "voice_components": {
+      "vad": {
+        "silence": {
+          "fixed": {
+            "start_ms": null,
+            "returned_ms": null,
+            "cpu_wall_ms": 0.3773729999920761
+          },
+          "adaptive": {
+            "start_ms": null,
+            "returned_ms": null,
+            "cpu_wall_ms": 0.8786770000597244
+          }
+        },
+        "white_noise": {
+          "fixed": {
+            "start_ms": 20,
+            "returned_ms": null,
+            "cpu_wall_ms": 0.6960260000141716
+          },
+          "adaptive": {
+            "start_ms": null,
+            "returned_ms": null,
+            "cpu_wall_ms": 2.0832999999811364
+          }
+        },
+        "noise_burst": {
+          "fixed": {
+            "start_ms": 260,
+            "returned_ms": 1360,
+            "cpu_wall_ms": 0.3244440000571558
+          },
+          "adaptive": {
+            "start_ms": null,
+            "returned_ms": null,
+            "cpu_wall_ms": 1.2318440000171904
+          }
+        },
+        "clean_command": {
+          "fixed": {
+            "start_ms": 260,
+            "returned_ms": 1660,
+            "cpu_wall_ms": 0.39431400000466965
+          },
+          "adaptive": {
+            "start_ms": 320,
+            "returned_ms": 1580,
+            "cpu_wall_ms": 1.102412999898661
+          }
+        },
+        "quiet_command": {
+          "fixed": {
+            "start_ms": 560,
+            "returned_ms": null,
+            "cpu_wall_ms": 0.3088849999812737
+          },
+          "adaptive": {
+            "start_ms": 340,
+            "returned_ms": 1440,
+            "cpu_wall_ms": 0.9646859999747903
+          }
+        },
+        "noisy_command": {
+          "fixed": {
+            "start_ms": 260,
+            "returned_ms": 1660,
+            "cpu_wall_ms": 0.41370099995674536
+          },
+          "adaptive": {
+            "start_ms": 320,
+            "returned_ms": 1580,
+            "cpu_wall_ms": 1.0532420000117781
+          }
+        },
+        "short_command_fragment": {
+          "fixed": {
+            "start_ms": 260,
+            "returned_ms": 1040,
+            "cpu_wall_ms": 0.2458279999473234
+          },
+          "adaptive": {
+            "start_ms": 280,
+            "returned_ms": 1020,
+            "cpu_wall_ms": 0.6963769999401848
+          }
+        },
+        "long_with_pause": {
+          "fixed": {
+            "start_ms": 260,
+            "returned_ms": 2760,
+            "cpu_wall_ms": 0.6467240000347374
+          },
+          "adaptive": {
+            "start_ms": 320,
+            "returned_ms": 2680,
+            "cpu_wall_ms": 1.8552650000174253
+          }
+        }
+      },
+      "tts": {
+        "samples": 7,
+        "chunks": 3,
+        "stream_first_ms_p50": 57.66309299997374,
+        "stream_full_synthesis_ms_p50": 158.55088399996475,
+        "buffered_first_ms_p50": 153.27487800004747
+      }
+    },
+    "loopback_http_cancellation_ms": {
+      "backend_cancel": 0.24914400000852766,
+      "upstream_eof": 0.28656300003149227,
+      "next_request_complete": 1.8286439999997128
+    },
+    "canary_component_benchmark": {
+      "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "candidate": "canary",
+      "sample_type": "Piper-generated speech",
+      "tts_load_s": 0.2641528980000203,
+      "asr_load_s": 0.4637177529998553,
+      "tts_p50_s": 0.07454081850005423,
+      "asr_p50_s": 0.16080190899992886,
+      "asr_per_utterance_s": [
+        0.17606284699991193,
+        0.13799512300010974,
+        0.2117532959998698,
+        0.14554097099994578
+      ],
+      "word_error_rate": 0.09523809523809523,
+      "transcripts": [
+        {
+          "reference": "Find milk under fifty rupees.",
+          "recognized": "Find milk under fifty rupees.",
+          "word_edits": 0
+        },
+        {
+          "reference": "Show my orders.",
+          "recognized": "show my orders.",
+          "word_edits": 0
+        },
+        {
+          "reference": "Add two packages of butter to my cart.",
+          "recognized": "Addd two packages of butter to my cart.",
+          "word_edits": 1
+        },
+        {
+          "reference": "Mark this order as packed.",
+          "recognized": "Mark this order is packed.",
+          "word_edits": 1
+        }
+      ]
+    },
+    "verification": {
+      "backend_tests_passed": 57,
+      "backend_statement_coverage_percent": 82.18,
+      "browser_checks": {
+        "chromium_and_firefox": 12,
+        "webkit_container": 6
+      },
+      "chromium_real_speech": true,
+      "bandit": "passed",
+      "npm_audit_advisories": 0,
+      "osv_locked_python_package_versions": 87,
+      "osv_locked_python_advisories": 0,
+      "approved_mako_version": "1.4.2"
+    }
+  },
+  "wsl_resource_monitor": {
+    "samples": 257,
+    "max_cpu_user_system_percent": 100,
+    "max_swap_used_kib": 0,
+    "min_free_ram_kib": 1118752
+  }
+}
