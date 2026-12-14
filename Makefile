@@ -98,9 +98,11 @@ security:
 container-check: up
 	@curl --silent --show-error --fail "http://localhost:$${WEB_PORT:-8080}/health/ready"
 	@mkdir -p "$${TRIVY_CACHE_DIR:-$(CURDIR)/.cache/trivy}"
-	@failed=0; for image in grocergenie-backend:local grocergenie-web:local; do \
-		docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro \
+	@set -eu; archive=$$(mktemp); trap 'rm -f "$$archive"' EXIT; \
+	for image in grocergenie-backend:local grocergenie-web:local; do \
+		docker save "$$image" -o "$$archive"; \
+		docker run --rm -v "$$archive:/scan/image.tar:ro" \
 			-v "$${TRIVY_CACHE_DIR:-$(CURDIR)/.cache/trivy}:/root/.cache/trivy" \
-			aquasec/trivy:0.76.2 image --scanners vuln --severity HIGH,CRITICAL \
-			--timeout 4m --exit-code 1 "$$image" || failed=1; \
-	done; exit $$failed
+			aquasec/trivy:0.76.2 image --input /scan/image.tar --scanners vuln,secret \
+			--severity HIGH,CRITICAL --timeout 4m --exit-code 1; \
+	done

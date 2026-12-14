@@ -44,9 +44,6 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: read
-      packages: write
     steps:
       - uses: actions/checkout@v5
       - run: python3 scripts/setup_env.py
@@ -54,16 +51,63 @@ jobs:
       - run: make container-check
         env:
           TRIVY_CACHE_DIR: ${{ runner.temp }}/trivy-cache
-      - name: Publish verified main images
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Upgrade a seeded database from the PR base
+        if: github.event_name == 'pull_request'
         env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
-          SHA: ${{ github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          git fetch --depth=1 origin "$BASE_SHA"
+          base="$RUNNER_TEMP/grocery-base"
+          mkdir "$base"
+          git archive "$BASE_SHA" backend/app backend/alembic.ini | tar -x -C "$base"
+          compose=(docker compose -p grocery-upgrade)
+          trap '"${compose[@]}" down --volumes' EXIT
+          "${compose[@]}" up -d --wait postgres
+          old=(run --rm --no-deps -v "$base/backend/app:/app/app:ro" -v "$base/backend/alembic.ini:/app/alembic.ini:ro" migrate)
+          "${compose[@]}" "${old[@]}" alembic upgrade head
+          "${compose[@]}" "${old[@]}" python -m app.db.seed
+          count=("${compose[@]}" exec -T postgres psql -U grocery -d grocergenie -Atc)
+          before=$("${count[@]}" 'SELECT count(*) FROM products')
+          test "$before" -gt 0
+          "${compose[@]}" run --rm --no-deps migrate
+          test "$before" = "$("${count[@]}" 'SELECT count(*) FROM products')"
+          test "$("${count[@]}" "SELECT to_regclass('ix_products_name_brand_trgm') IS NOT NULL")" = t
+      - name: Export verified images
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save grocergenie-backend:local grocergenie-web:local | gzip -1 > "$RUNNER_TEMP/grocery-images.tar.gz"
+      - uses: actions/upload-artifact@v6
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: verified-images
+          path: ${{ runner.temp }}/grocery-images.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-images
+      - name: Publish qualified images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker load -i grocery-images.tar.gz
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
           for part in backend web; do
-            docker tag "grocergenie-${part}:local" "${prefix}-${part}:${SHA}"
-            docker push "${prefix}-${part}:${SHA}"
+            name="ghcr.io/${GITHUB_REPOSITORY,,}-$part"
+            docker tag "grocergenie-$part:local" "$name:$GITHUB_SHA"
+            docker push "$name:$GITHUB_SHA"
+            digest=$(docker buildx imagetools inspect "$name:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
+            echo "$name@$digest (linux/amd64)" >> "$GITHUB_STEP_SUMMARY"
+            if [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$GITHUB_SHA" ]]; then
+              docker buildx imagetools create --prefer-index=false --tag "$name:stable" "$name@$digest"
+            fi
           done

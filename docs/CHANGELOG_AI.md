@@ -58,3 +58,7 @@
 - Added pooled provider admission, cooldowns, Retry-After handling, one safe connection retry, total deadlines, cloud opt-in, private-input handling, and turn timing. Kept Qwen3 4B Instruct and made Ollama residency and model prewarming configurable.
 - Added adaptive CPU voice activity detection, sentence-level Piper streaming, turn-scoped playback buffering, and interruption handling. Added speech timings while filtering Piper diagnostics that can include spoken text.
 - Extended the offline evaluator, voice benchmarks, and seeded SQL and concurrent assistant benchmarks. Recorded the AC-powered baseline and candidate evidence in the implementation report.
+
+## 2026-12-14 · Final release qualification
+
+Documented a credential-free catalog and owner-operated simulated checkout, seller and assistant walkthrough. The PR image job upgrades the previous seeded catalog and checks its row count and trigram index. Image scans use a local image archive. Only the trusted main publication job receives package write permission; it publishes the verified archive and records both digests.
