@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from uuid import NAMESPACE_URL, UUID, uuid5
 
+from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 
 from app.db.base import AsyncSessionFactory, engine
@@ -414,6 +415,9 @@ async def seed_data(as_of: date) -> None:
             insert(OrderItem).on_conflict_do_nothing(index_elements=[OrderItem.id]),
             lines,
         )
+    # Catalog traffic can start immediately after a fresh bulk seed.
+    async with AsyncSessionFactory.begin() as db:
+        await db.execute(text("ANALYZE products"))
     logger.info(
         "Seeded %d synthetic product keys and %d synthetic order keys",
         len(catalogue),

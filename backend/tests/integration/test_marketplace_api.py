@@ -270,6 +270,17 @@ async def test_catalog_and_marketplace_workflow(clients, monkeypatch, tmp_path):
 
     assert (await seller.delete(f"/api/v1/products/{first_id}")).status_code == 200
     assert (await guest.get(f"/api/v1/products/{first_id}")).status_code == 404
+    reorder_headers = {"Idempotency-Key": str(uuid4())}
+    assert (
+        await other.post(f"{order_url}/reorder", headers=reorder_headers)
+    ).status_code == 404
+    reordered = await buyer.post(f"{order_url}/reorder", headers=reorder_headers)
+    assert reordered.json() == {"added": 1, "unavailable": 1}
+    assert (
+        await buyer.post(f"{order_url}/reorder", headers=reorder_headers)
+    ).json() == reordered.json()
+    cart = (await buyer.get("/api/v1/cart")).json()
+    assert [(item["product_id"], item["quantity"]) for item in cart] == [(second_id, 1)]
     assert (await buyer.post("/api/v1/auth/logout")).status_code == 200
     assert (await buyer.get("/api/v1/auth/me")).status_code == 401
 
@@ -432,17 +443,22 @@ async def test_voice_transport_sessions_share_scope_and_wait_for_playback_ack(
 ):
     import asyncio
     import json
+    import struct
     from types import SimpleNamespace
 
     from app.api import ws
 
-    monkeypatch.setattr(ws, "AsyncSessionFactory", sessions)
     monkeypatch.setattr(
         ws,
-        "get_piper_voice",
-        lambda: SimpleNamespace(config=SimpleNamespace(sample_rate=22050)),
+        "settings",
+        SimpleNamespace(
+            parsed_origins=settings.parsed_origins, voice_assets_present=True
+        ),
     )
-    monkeypatch.setattr(ws, "synthesize_text_to_pcm", lambda _: b"\x00\x00" * 80)
+    monkeypatch.setattr(ws, "AsyncSessionFactory", sessions)
+    monkeypatch.setattr(
+        ws, "stream_pcm", lambda _: iter(((22050, bytes(160)), (22050, bytes(80))))
+    )
     monkeypatch.setattr(ws, "transcribe_pcm_chunk", lambda _: "show my orders")
     monkeypatch.setattr(runner, "AsyncSessionFactory", sessions)
     async with sessions.begin() as db:
@@ -478,9 +494,12 @@ async def test_voice_transport_sessions_share_scope_and_wait_for_playback_ack(
         async def receive(self):
             return await self.inbox.get()
 
-        async def control(self, kind):
+        async def control(self, kind, turn_id):
             await self.inbox.put(
-                {"type": "websocket.receive", "text": json.dumps({"type": kind})}
+                {
+                    "type": "websocket.receive",
+                    "text": json.dumps({"type": kind, "turn_id": turn_id}),
+                }
             )
 
     denied = Socket("https://outside.example.invalid")
@@ -493,18 +512,33 @@ async def test_voice_transport_sessions_share_scope_and_wait_for_playback_ack(
         assert await local.events.get() == "accepted"
         connection = await local.events.get()
         assert connection["type"] == "session_started"
-        assert (await local.events.get())["sample_rate"] == 22050
-        assert isinstance(await local.events.get(), bytes)
-        assert (await local.events.get())["type"] == "playback_ended"
-        await local.control("playback_complete")
-        for pcm in [b"\x00\x05" * 1024] * 5 + [b"\x00\x00" * 1024] * 12:
-            await local.inbox.put({"type": "websocket.receive", "bytes": pcm})
-        assert (await local.events.get())["status"] == "transcribing"
+        assert (await local.events.get()) == {"type": "listening", "turn_id": 0}
+        import numpy as np
+
+        index = np.arange(1024)
+        pulse = (1500 * np.sin(2 * np.pi * 450 * index / 16000)).astype("<i2").tobytes()
+        for pcm in [pulse] * 8 + [bytes(2048)] * 12:
+            await local.inbox.put(
+                {"type": "websocket.receive", "bytes": struct.pack("<I", 0) + pcm}
+            )
+        assert (await local.events.get()) == {
+            "type": "status",
+            "status": "transcribing",
+            "turn_id": 1,
+        }
         assert (await local.events.get())["text"] == "show my orders"
         assert (await local.events.get())["status"] == "thinking"
         assert (await local.events.get())["text"] == "No orders found."
-        await local.control("interrupt")
-        await local.control("end_session")
+        assert (await local.events.get())["sample_rate"] == 22050
+        assert await local.events.get() == struct.pack("<I", 1) + bytes(160)
+        assert await local.events.get() == struct.pack("<I", 1) + bytes(80)
+        assert (await local.events.get()) == {"type": "playback_ended", "turn_id": 1}
+        await local.control("playback_complete", 0)
+        await local.control("playback_complete", 1)
+        assert (await local.events.get()) == {"type": "listening", "turn_id": 1}
+        await local.control("interrupt", 1)
+        assert (await local.events.get()) == {"type": "stop_playback", "turn_id": 2}
+        await local.control("end_session", 2)
         await task
 
 

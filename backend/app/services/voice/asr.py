@@ -16,7 +16,7 @@ def get_asr_model(
     if not directory.is_dir():
         raise FileNotFoundError("Local ASR model files are missing.")
     options = SessionOptions()
-    options.intra_op_num_threads = 4
+    options.intra_op_num_threads = settings.SPEECH_THREADS
     return Manager(sess_options=options, providers=["CPUExecutionProvider"]).create_asr(
         model, directory, quantization=quantization or None, offline=True
     )
@@ -25,12 +25,16 @@ def get_asr_model(
 def transcribe_pcm_chunk(pcm_data: bytes) -> str:
     if not pcm_data:
         return ""
-    model = get_asr_model(
-        settings.ASR_MODEL,
-        settings.MODELS_DIR / settings.ASR_SUBDIR,
-        settings.ASR_QUANTIZATION,
-    )
+    model = configured_asr()
     samples = np.frombuffer(pcm_data, dtype="<i2").astype(np.float32) / np.float32(
         32768.0
     )
     return model.recognize(samples, sample_rate=16000).strip()
+
+
+def configured_asr() -> TextResultsAsrAdapter:
+    return get_asr_model(
+        settings.ASR_MODEL,
+        settings.MODELS_DIR / settings.ASR_SUBDIR,
+        settings.ASR_QUANTIZATION,
+    )

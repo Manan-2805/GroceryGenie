@@ -1,23 +1,25 @@
 import re
-from dataclasses import dataclass
-from decimal import ROUND_DOWN, Decimal
+from dataclasses import dataclass, field
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.addresses import AddressCreate, AddressUpdate
+from app.assistant.preferences import (
+    SavedFilter,
+    parse_preference,
+    preferences_to_search,
+)
 from app.assistant.schema import (
     AddressAdd,
     AddressEdit,
     AddressRemove,
-    Cart,
     Checkout,
     Plan,
     Read,
     Search,
 )
-from app.catalog.products import SearchFilters, search_products
 from app.db.models.address import Address
 from app.db.models.memory import PersistentFact
 
@@ -50,12 +52,13 @@ ADDRESS_COMMANDS = {
 class LocalPlan:
     plan: Plan
     draft: dict[str, str] | None = None
+    choices: list[tuple[str, str]] = field(default_factory=list)
 
 
 async def address_plan(
     db: AsyncSession, user_id: UUID, message: str, previous: dict[str, str] | None
 ) -> LocalPlan | None:
-    command = message.casefold().strip(" .!?")
+    command = message.casefold().strip(" .?!,;:")
     operation = ADDRESS_COMMANDS.get(command)
     if operation is None and previous is None:
         return None
@@ -86,7 +89,12 @@ async def address_plan(
                     question="You have no saved delivery address. Say “add address” to create one."
                 )
             )
-        id_by_label = [a.id for a in addresses if a.label.casefold() == command]
+        requested_label = re.sub(r"^use (?:my |the )?", "", command).removesuffix(
+            " address"
+        )
+        id_by_label = [
+            a.id for a in addresses if a.label.casefold() in {command, requested_label}
+        ]
         selected = id_by_label[0] if len(id_by_label) == 1 else None
         if selected is None and len(addresses) == 1 and action == "checkout":
             selected = addresses[0].id
@@ -97,6 +105,7 @@ async def address_plan(
                     question="Which saved address label should I use?",
                 ),
                 state,
+                choices=[(address.label, address.label) for address in addresses],
             )
         state["id"] = str(selected)
     if action == "remove":
@@ -112,10 +121,10 @@ async def address_plan(
             Plan(steps=[Checkout(tool="checkout", address_id=UUID(state["id"]))])
         )
     fields = ADDRESS_FIELDS if action == "add" else ADDRESS_FIELDS[1:]
-    for field in fields:
-        if field not in state:
+    for key in fields:
+        if key not in state:
             return LocalPlan(
-                Plan(question=ADDRESS_QUESTIONS[field]), state | {"asked": field}
+                Plan(question=ADDRESS_QUESTIONS[key]), state | {"asked": key}
             )
     values = {field: state[field] for field in fields}
     if action == "add":
@@ -141,155 +150,37 @@ async def address_plan(
     )
 
 
-async def shopping_plan(
-    db: AsyncSession,
-    user_id: UUID,
-    message: str,
-    previous: dict[str, str] | None,
+async def preference_plan(
+    db: AsyncSession, user_id: UUID, message: str
 ) -> LocalPlan | None:
-    normalized = message.casefold().strip(" .?!")
-    if previous and previous["operation"] == "select_cart":
-        if normalized in {"cancel", "start over"}:
-            return LocalPlan(Plan(question="Cart selection cancelled."))
-        choice = re.fullmatch(r"(?:(?:pick|choose|option|number) )?(\d)", normalized)
-        candidates = previous["ids"].split(",")
-        if choice and 1 <= int(choice[1]) <= len(candidates):
-            return LocalPlan(
-                Plan(
-                    steps=[
-                        Cart(
-                            tool="cart",
-                            product_id=UUID(candidates[int(choice[1]) - 1]),
-                            quantity=int(previous["quantity"]),
-                            operation="add",
-                            max_package_price=Decimal(previous["max_price"]),
-                        )
-                    ]
-                )
-            )
-        return LocalPlan(
-            Plan(question="Choose a listed product number or say “cancel”."), previous
-        )
-
-    if previous and previous["operation"] == "cart_budget":
-        if normalized in {"cancel", "start over"}:
-            return LocalPlan(Plan(question="Cart selection cancelled."))
-        if normalized not in {"total", "per package"}:
-            return LocalPlan(
-                Plan(question="Say “total” or “per package”, or say “cancel”."),
-                previous,
-            )
-        return await shopping_options(
-            db,
-            previous["search"],
-            int(previous["quantity"]),
-            Decimal(previous["budget"]),
-            per_package=normalized == "per package",
-        )
+    normalized = message.casefold().strip(" .?!,;:")
     if normalized in {
         "show products using my preferences",
         "find products using my preferences",
     }:
         saved = list(
             await db.scalars(
-                select(PersistentFact.fact_text)
-                .where(
-                    PersistentFact.user_id == user_id,
-                )
-                .order_by(PersistentFact.updated_at.desc())
+                select(PersistentFact)
+                .where(PersistentFact.user_id == user_id)
+                .order_by(PersistentFact.updated_at.desc(), PersistentFact.id)
                 .limit(20)
             )
         )
-        for tag in ("vegan", "vegetarian"):
-            if any(
-                re.fullmatch(
-                    rf"(?:i am |i prefer |i only eat )?{tag}(?: products)?",
-                    item.strip(" .").lower(),
-                )
-                for item in saved
-            ):
-                return LocalPlan(
-                    Plan(
-                        steps=[
-                            Search(
-                                tool="search",
-                                filters=SearchFilters(
-                                    dietary_tag=tag, stock_quantity=1
-                                ),
-                            )
-                        ]
-                    )
-                )
+        rules = [
+            rule
+            for fact in saved
+            if (
+                rule := SavedFilter.model_validate(fact.shopping_filter)
+                if fact.shopping_filter
+                else parse_preference(fact.fact_text)
+            )
+        ]
+        if filters := preferences_to_search(rules):
+            return LocalPlan(Plan(steps=[Search(tool="search", filters=filters)]))
         return LocalPlan(
             Plan(
-                question="No supported dietary label is saved. Try “remember that I prefer vegetarian products”."
+                question="Save a dietary label, preferred brand or package size, budget, or disliked product first."
             )
         )
 
-    purchase = re.fullmatch(
-        r"find (\d{1,3}|one|two|three|four|five) (?:packages?|packs?) of ([a-z -]{2,45}) under (?:₹|rs )?(\d{1,6}(?:\.\d{1,2})?)(?: rupees)? and add (?:them|it) to my cart",
-        normalized,
-    )
-    if purchase is None:
-        return None
-    quantity = (
-        int(purchase[1])
-        if purchase[1].isdigit()
-        else ("one", "two", "three", "four", "five").index(purchase[1]) + 1
-    )
-    budget = Decimal(purchase[3])
-    if quantity < 1 or budget <= 0:
-        return LocalPlan(
-            Plan(question="Enter a positive quantity and a positive budget.")
-        )
-    if quantity > 1:
-        return LocalPlan(
-            Plan(
-                question=f"Is ₹{budget} your total budget or your budget for each package? Say “total” or “per package”."
-            ),
-            {
-                "operation": "cart_budget",
-                "quantity": str(quantity),
-                "search": purchase[2].strip(),
-                "budget": str(budget),
-            },
-        )
-    return await shopping_options(
-        db, purchase[2].strip(), quantity, budget, per_package=True
-    )
-
-
-async def shopping_options(
-    db: AsyncSession,
-    name: str,
-    quantity: int,
-    budget: Decimal,
-    *,
-    per_package: bool,
-) -> LocalPlan:
-    cap = ((budget - Decimal("0.01")) / (1 if per_package else quantity)).quantize(
-        Decimal("0.01"), rounding=ROUND_DOWN
-    )
-    filters = SearchFilters(
-        query=name, stock_quantity=quantity, max_price=cap, sort="cheapest"
-    )
-    products = await search_products(db, filters, limit=5)
-    if not products:
-        return LocalPlan(
-            Plan(
-                question="No matching packages fit those quantities and price. Try a higher budget or fewer packages."
-            )
-        )
-    choices = "\n".join(
-        f"{index}. {p.brand[:40]} {p.name[:96]}, {p.package[:45]} · ₹{p.price} each · ₹{p.price * quantity} total"
-        for index, p in enumerate(products, start=1)
-    )
-    return LocalPlan(
-        Plan(question=f"{choices}\nWhich product number should I add?"),
-        {
-            "operation": "select_cart",
-            "quantity": str(quantity),
-            "max_price": str(cap),
-            "ids": ",".join(str(p.id) for p in products),
-        },
-    )
+    return None

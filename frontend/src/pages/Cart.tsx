@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 
 import { CustomDialog } from '../components/CustomDialog';
 import { DataTable, Column } from '../components/DataTable';
+import { ProductImage } from '../components/ProductImage';
 import { cartService, CartItem } from '../services/api';
 
 export const Cart: React.FC = () => {
@@ -93,17 +94,7 @@ export const Cart: React.FC = () => {
       key: 'image',
       header: 'Product',
       render: (_, item) => (
-        <div className="w-12 h-12 bg-gray-50 dark:bg-gray-900/40 rounded-lg p-1 flex items-center justify-center">
-          <img
-            src={
-              typeof item.product.image_url === 'string' && item.product.image_url.trim().length > 0
-                ? item.product.image_url
-                : 'https://via.placeholder.com/80'
-            }
-            alt={item.product.name}
-            className="h-full object-contain rounded"
-          />
-        </div>
+        <ProductImage src={item.product.image_url} className="h-12 w-12 rounded-lg" />
       ),
     },
     {
@@ -111,9 +102,7 @@ export const Cart: React.FC = () => {
       header: 'Name',
       sortable: true,
       filterable: true,
-      render: (_, item) => (
-        <span className="font-semibold text-gray-800 dark:text-gray-200">{item.product.name}</span>
-      ),
+      render: (_, item) => <span className="font-semibold text-heading">{item.product.name}</span>,
     },
     {
       key: 'price',
@@ -126,23 +115,27 @@ export const Cart: React.FC = () => {
       header: 'Quantity',
       sortable: true,
       render: (_, item) => (
-        <div className="flex items-center border dark:border-gray-800 rounded-lg overflow-hidden bg-white dark:bg-gray-950 w-fit">
+        <div className="flex items-center border dark:border-gray-800 rounded-lg overflow-hidden bg-surface w-fit">
           <button
+            type="button"
+            aria-label={`Decrease quantity for ${item.product.name}`}
             disabled={updatingId !== null || item.quantity <= 1}
             onClick={() => {
               void handleUpdateQuantity(item.product_id, item.quantity, -1);
             }}
-            className="px-2 py-0.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900 disabled:opacity-50 text-xs font-bold"
+            className="px-2 py-0.5 text-muted hover:bg-gray-100 dark:hover:bg-gray-900 disabled:opacity-50 text-xs font-bold"
           >
             -
           </button>
           <span className="px-2 text-xs font-bold">{item.quantity}</span>
           <button
+            type="button"
+            aria-label={`Increase quantity for ${item.product.name}`}
             disabled={updatingId !== null || item.quantity >= item.product.stock}
             onClick={() => {
               void handleUpdateQuantity(item.product_id, item.quantity, 1);
             }}
-            className="px-2 py-0.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900 disabled:opacity-50 text-xs font-bold"
+            className="px-2 py-0.5 text-muted hover:bg-gray-100 dark:hover:bg-gray-900 disabled:opacity-50 text-xs font-bold"
           >
             +
           </button>
@@ -177,23 +170,23 @@ export const Cart: React.FC = () => {
   ];
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-400">Loading your cart...</div>;
+    return <div className="p-8 text-center text-muted">Loading your cart...</div>;
   }
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 space-y-6 text-left">
       <div>
-        <h1 className="text-3xl font-semibold text-gray-800 dark:text-gray-200">Shopping Cart</h1>
-        <p className="text-sm text-gray-500">Review your grocery items before checking out</p>
+        <h1 className="text-3xl font-semibold text-heading">Shopping Cart</h1>
+        <p className="text-sm text-muted">Review your grocery items before checking out</p>
       </div>
 
       {items.length === 0 ? (
         <div className="p-12 border border-dashed rounded-2xl text-center space-y-4">
           <ShoppingCart className="mx-auto text-gray-300 dark:text-gray-700" size={48} />
-          <p className="text-gray-400 text-sm">Your shopping cart is empty.</p>
+          <p className="text-muted text-sm">Your shopping cart is empty.</p>
           <Link
             to="/items"
-            className="px-5 py-2.5 bg-accent hover:bg-accent-hover text-white rounded-lg text-xs font-bold transition inline-block"
+            className="px-5 py-2.5 bg-accent hover:bg-accent-hover text-on-accent rounded-lg text-xs font-bold transition inline-block"
           >
             Start Shopping
           </Link>
@@ -211,19 +204,17 @@ export const Cart: React.FC = () => {
           </div>
 
           {/* Cart Summary */}
-          <div className="glass-card p-6 space-y-6">
-            <h3 className="font-semibold text-lg text-gray-800 dark:text-gray-200">Cart Summary</h3>
+          <div className="surface-card p-6 space-y-6">
+            <h3 className="font-semibold text-lg text-heading">Cart Summary</h3>
 
             <div className="divide-y divide-gray-100 dark:divide-gray-900 space-y-3">
               <div className="flex justify-between text-sm py-2">
-                <span className="text-gray-500">Subtotal</span>
-                <span className="font-semibold text-gray-800 dark:text-gray-200">
-                  ₹{total.toFixed(2)}
-                </span>
+                <span className="text-muted">Subtotal</span>
+                <span className="font-semibold text-heading">₹{total.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-sm py-2">
-                <span className="text-gray-500">Delivery</span>
-                <span className="font-semibold text-gray-800 dark:text-gray-200">FREE</span>
+                <span className="text-muted">Delivery</span>
+                <span className="font-semibold text-heading">FREE</span>
               </div>
               <div className="flex justify-between text-base font-semibold py-3">
                 <span>Total</span>
@@ -233,7 +224,7 @@ export const Cart: React.FC = () => {
 
             <Link
               to="/checkout"
-              className="w-full py-3 bg-accent hover:bg-accent-hover text-white rounded-xl font-bold transition flex justify-center items-center gap-2 shadow-lg"
+              className="w-full py-3 bg-accent hover:bg-accent-hover text-on-accent rounded-xl font-bold transition flex justify-center items-center gap-2 shadow-lg"
             >
               <span>Proceed to Checkout</span>
               <ArrowRight size={18} />

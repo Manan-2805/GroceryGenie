@@ -1,5 +1,6 @@
 import { ShoppingBag, Clock, MapPin, Star, Eye } from 'lucide-react';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { DataTable, Column } from '../components/DataTable';
 import { orderService, api, Order } from '../services/api';
@@ -12,6 +13,9 @@ type RatingState = {
 };
 
 export const Orders: React.FC = () => {
+  const [reorderBusy, setReorderBusy] = useState(false);
+  const [reorderMessage, setReorderMessage] = useState('');
+  const reorderAttempt = useRef<{ id: string; key: string } | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
@@ -144,7 +148,7 @@ export const Orders: React.FC = () => {
       case 'delivered':
         return 'bg-green-100 text-green-600 dark:bg-green-950/40 dark:text-green-400';
       default:
-        return 'bg-gray-100 text-gray-600 dark:bg-gray-950/40 dark:text-gray-400';
+        return 'bg-gray-100 text-gray-600 dark:bg-gray-950/40 dark:text-muted';
     }
   };
 
@@ -191,22 +195,22 @@ export const Orders: React.FC = () => {
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all duration-300 z-10 ${
                     isActive
-                      ? 'bg-accent text-white border-accent shadow-md shadow-glass'
-                      : 'bg-white dark:bg-gray-950 text-gray-400 border-gray-200 dark:border-gray-800'
+                      ? 'bg-accent text-on-accent border-accent shadow-sm'
+                      : 'bg-surface text-muted border-border'
                   }`}
                 >
                   {isCompleted ? '✓' : idx + 1}
                 </div>
                 <div className="text-left md:text-center">
                   <p
-                    className={`text-xs font-bold uppercase tracking-wider ${isActive ? 'text-accent' : 'text-gray-400'}`}
+                    className={`text-xs font-bold uppercase tracking-wider ${isActive ? 'text-accent' : 'text-muted'}`}
                   >
                     {stepLabels[step]}
                   </p>
                   {timeStr !== null ? (
-                    <p className="text-[10px] text-gray-500 font-semibold mt-0.5">{timeStr}</p>
+                    <p className="text-[10px] text-muted font-semibold mt-0.5">{timeStr}</p>
                   ) : (
-                    <p className="text-[10px] text-gray-400 italic mt-0.5">Pending</p>
+                    <p className="text-[10px] text-muted italic mt-0.5">Pending</p>
                   )}
                 </div>
               </div>
@@ -234,7 +238,7 @@ export const Orders: React.FC = () => {
       sortable: true,
       render: (val) => (
         <span className="flex items-center gap-1 text-xs">
-          <Clock size={12} className="text-gray-400" />
+          <Clock size={12} className="text-muted" />
           {new Date(String(val)).toLocaleString()}
         </span>
       ),
@@ -270,7 +274,7 @@ export const Orders: React.FC = () => {
           onClick={() => handleSelectOrder(item.id)}
           className={`flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition ${
             selectedOrderId === item.id
-              ? 'bg-accent text-white'
+              ? 'bg-accent text-on-accent'
               : 'bg-accent-bg hover:bg-accent-bg text-accent dark:bg-accent-bg dark:hover:bg-accent-bg dark:text-accent'
           }`}
         >
@@ -281,8 +285,32 @@ export const Orders: React.FC = () => {
     },
   ];
 
+  async function reorder(orderId: string) {
+    if (reorderBusy) return;
+    const current =
+      reorderAttempt.current?.id === orderId
+        ? reorderAttempt.current
+        : { id: orderId, key: window.crypto.randomUUID() };
+    reorderAttempt.current = current;
+    setReorderBusy(true);
+    setReorderMessage('');
+    try {
+      const { added, unavailable } = await orderService.reorder(orderId, current.key);
+      reorderAttempt.current = null;
+      setReorderMessage(
+        added > 0
+          ? `Added ${added} product lines to your cart at current prices. ${unavailable ? `${unavailable} unavailable lines were skipped.` : ''}`
+          : 'None of these quantities could be added to your cart.'
+      );
+    } catch {
+      setReorderMessage('Could not verify the reorder. Retry to recover this request.');
+    } finally {
+      setReorderBusy(false);
+    }
+  }
+
   if (loading) {
-    return <div className="p-8 text-center text-gray-400">Loading your orders...</div>;
+    return <div className="p-8 text-center text-muted">Loading your orders...</div>;
   }
 
   const selectedOrder = orders.find((o) => o.id === selectedOrderId);
@@ -291,14 +319,14 @@ export const Orders: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 space-y-8 text-left">
       <div>
-        <h1 className="text-3xl font-semibold text-gray-800 dark:text-gray-200">Your Orders</h1>
-        <p className="text-sm text-gray-500">Track and view history of your grocery orders</p>
+        <h1 className="text-3xl font-semibold text-heading">Your Orders</h1>
+        <p className="text-sm text-muted">Track and view history of your grocery orders</p>
       </div>
 
       {orders.length === 0 ? (
         <div className="p-12 border border-dashed rounded-2xl text-center space-y-4">
           <ShoppingBag className="mx-auto text-gray-300 dark:text-gray-700" size={48} />
-          <p className="text-gray-400 text-sm">You haven't placed any orders yet.</p>
+          <p className="text-muted text-sm">You haven't placed any orders yet.</p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -316,17 +344,17 @@ export const Orders: React.FC = () => {
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="px-4 py-2 text-xs font-bold rounded-lg border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 disabled:opacity-40 transition"
+                className="px-4 py-2 text-xs font-bold rounded-lg border border-border hover:bg-gray-50 dark:hover:bg-gray-900 disabled:opacity-40 transition"
               >
                 Previous
               </button>
-              <span className="text-xs text-gray-500 font-semibold">
+              <span className="text-xs text-muted font-semibold">
                 Page {page} of {totalPages}
               </span>
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="px-4 py-2 text-xs font-bold rounded-lg border border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 disabled:opacity-40 transition"
+                className="px-4 py-2 text-xs font-bold rounded-lg border border-border hover:bg-gray-50 dark:hover:bg-gray-900 disabled:opacity-40 transition"
               >
                 Next
               </button>
@@ -336,15 +364,15 @@ export const Orders: React.FC = () => {
           {/* Details Section of the Selected Order */}
           {selectedOrder && (
             <div className="border border-accent-border dark:border-accent-border rounded-2xl p-6 bg-accent-bg/5 dark:bg-accent-bg/5 shadow-md space-y-6">
-              <div className="flex flex-wrap justify-between items-center gap-4 border-b border-gray-200 dark:border-gray-800 pb-4">
+              <div className="flex flex-wrap justify-between items-center gap-4 border-b border-border pb-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
+                  <h3 className="text-lg font-semibold text-heading">
                     Order Details{' '}
                     <span className="font-mono text-accent dark:text-accent">
                       #{selectedOrder.id.slice(0, 8)}
                     </span>
                   </h3>
-                  <p className="text-xs text-gray-400 font-semibold flex items-center gap-1.5 mt-1">
+                  <p className="text-xs text-muted font-semibold flex items-center gap-1.5 mt-1">
                     <Clock size={12} />
                     Placed on: {new Date(selectedOrder.created_at).toLocaleString()}
                   </p>
@@ -358,9 +386,28 @@ export const Orders: React.FC = () => {
                 </div>
               </div>
 
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={reorderBusy}
+                  onClick={() => void reorder(selectedOrder.id)}
+                >
+                  Add to cart again
+                </button>
+                <Link to="/cart" className="btn-ghost">
+                  View cart
+                </Link>
+              </div>
+              {reorderMessage && (
+                <p role="status" className="text-sm text-muted">
+                  {reorderMessage}
+                </p>
+              )}
+
               {/* Status Timeline */}
-              <div className="space-y-2 p-4 border dark:border-gray-900 rounded-xl bg-white dark:bg-gray-950/40">
-                <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+              <div className="space-y-2 p-4 border dark:border-gray-900 rounded-xl bg-surface">
+                <h4 className="text-[10px] font-bold text-muted uppercase tracking-widest">
                   Delivery Timeline & Status Change Times
                 </h4>
                 {renderTimeline(selectedOrder)}
@@ -368,8 +415,8 @@ export const Orders: React.FC = () => {
 
               {/* Delivery Address Details */}
               {selectedDetails !== null && selectedDetails.delivery_address !== null && (
-                <div className="space-y-2 p-4 border dark:border-gray-900 rounded-xl bg-white dark:bg-gray-950/40">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 uppercase">
+                <div className="space-y-2 p-4 border dark:border-gray-900 rounded-xl bg-surface">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted uppercase">
                     <MapPin size={12} />
                     <span>
                       Delivery Address:{' '}
@@ -379,14 +426,14 @@ export const Orders: React.FC = () => {
                         : 'Home'}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-800 dark:text-gray-300 font-medium">
+                  <p className="text-xs text-heading font-medium">
                     {String(selectedDetails.delivery_address.line1 ?? '')}
                     {typeof selectedDetails.delivery_address.line2 === 'string' &&
                     selectedDetails.delivery_address.line2.trim().length > 0
                       ? `, ${selectedDetails.delivery_address.line2}`
                       : ''}
                   </p>
-                  <p className="text-[10px] text-gray-400">
+                  <p className="text-[10px] text-muted">
                     {String(selectedDetails.delivery_address.city ?? '')},{' '}
                     {String(selectedDetails.delivery_address.state ?? '')} -{' '}
                     {String(selectedDetails.delivery_address.postal_code ?? '')},{' '}
@@ -411,14 +458,14 @@ export const Orders: React.FC = () => {
                     </ul>
                   </section>
                 )}
-                <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                <h4 className="text-[10px] font-bold text-muted uppercase tracking-widest">
                   Ordered Items & Review Ratings
                 </h4>
 
                 {!selectedDetails ? (
-                  <div className="text-xs text-gray-400 text-center py-4">Loading items...</div>
+                  <div className="text-xs text-muted text-center py-4">Loading items...</div>
                 ) : (
-                  <div className="divide-y divide-gray-100 dark:divide-gray-900 border dark:border-gray-900 rounded-xl bg-white dark:bg-gray-950/40 overflow-hidden">
+                  <div className="divide-y divide-gray-100 dark:divide-gray-900 border dark:border-gray-900 rounded-xl bg-surface overflow-hidden">
                     {selectedDetails.items.map((item) => {
                       const isDelivered =
                         (item.fulfillment_status ?? selectedOrder.status) === 'delivered';
@@ -449,13 +496,13 @@ export const Orders: React.FC = () => {
                               </div>
                             )}
                             <div>
-                              <p className="font-bold text-xs text-gray-800 dark:text-gray-200">
+                              <p className="font-bold text-xs text-heading">
                                 {typeof item.product?.name === 'string' &&
                                 item.product.name.trim().length > 0
                                   ? item.product.name
                                   : 'Unknown Product'}
                               </p>
-                              <p className="text-[10px] text-gray-500 font-semibold">
+                              <p className="text-[10px] text-muted font-semibold">
                                 ₹{item.price_at_purchase.toFixed(2)} × {item.quantity}
                               </p>
                             </div>
@@ -478,7 +525,7 @@ export const Orders: React.FC = () => {
                                   ) : (
                                     <div className="space-y-1.5 max-w-xs text-left md:text-right">
                                       <div className="flex items-center md:justify-end gap-1">
-                                        <span className="text-[9px] font-bold text-gray-400 mr-1 uppercase">
+                                        <span className="text-[9px] font-bold text-muted mr-1 uppercase">
                                           Rate:
                                         </span>
                                         {[1, 2, 3, 4, 5].map((star) => (

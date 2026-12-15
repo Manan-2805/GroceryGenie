@@ -1,0 +1,151 @@
+{
+  "seed_records": 10000,
+  "catalog_before_statistics_refresh": [
+    {
+      "cold_request_ms": 254.6908809999877,
+      "cold_request_ok": true,
+      "warmup_failures": 0,
+      "clients": 12,
+      "requests": 240,
+      "failures": 0,
+      "p50_ms": 875.767807000102,
+      "p95_ms": 1175.1490110000304,
+      "responses_per_second": 13.527203797044562,
+      "successful_requests_per_second": 13.527203797044562
+    },
+    {
+      "cold_request_ms": 292.19969399991896,
+      "cold_request_ok": true,
+      "warmup_failures": 0,
+      "clients": 100,
+      "requests": 400,
+      "failures": 186,
+      "p50_ms": 3576.5078710001035,
+      "p95_ms": 4281.766707000315,
+      "responses_per_second": 25.541193172214577,
+      "successful_requests_per_second": 13.664538347134798
+    }
+  ],
+  "catalog_after_statistics_refresh": [
+    {
+      "cold_request_ms": 62.54260100013198,
+      "cold_request_ok": true,
+      "warmup_failures": 0,
+      "clients": 12,
+      "requests": 240,
+      "failures": 0,
+      "p50_ms": 76.14224400003877,
+      "p95_ms": 237.37628499975472,
+      "responses_per_second": 120.6753913238062,
+      "successful_requests_per_second": 120.6753913238062
+    },
+    {
+      "cold_request_ms": 36.702109999623644,
+      "cold_request_ok": true,
+      "warmup_failures": 0,
+      "clients": 100,
+      "requests": 400,
+      "failures": 0,
+      "p50_ms": 729.5259130000886,
+      "p95_ms": 1421.4782009998999,
+      "responses_per_second": 115.57899846692834,
+      "successful_requests_per_second": 115.57899846692834
+    }
+  ],
+  "voice_transport_warm_piper_fixture": [
+    {
+      "sessions": 1,
+      "failures": 0,
+      "sample_type": "Piper-generated speech",
+      "first_pcm_p50_s": 0.8185103860000709,
+      "results": [
+        {
+          "verified": true,
+          "session_start_s": 4.291000004741363e-05,
+          "end_of_speech_to_first_pcm_s": 0.8185103860000709,
+          "asr_s": 0.29260704699981943,
+          "transcript": "show my orders.",
+          "reply": "No orders found."
+        }
+      ],
+      "first_pcm_p95_s": null
+    },
+    {
+      "sessions": 5,
+      "failures": 0,
+      "sample_type": "Piper-generated speech",
+      "first_pcm_p50_s": 2.2557622469998933,
+      "results": [
+        {
+          "verified": true,
+          "session_start_s": 2.637900024637929e-05,
+          "end_of_speech_to_first_pcm_s": 2.166293198999938,
+          "asr_s": 0.48911936400008926,
+          "transcript": "show my orders.",
+          "reply": "No orders found."
+        },
+        {
+          "verified": true,
+          "session_start_s": 3.261099982410087e-05,
+          "end_of_speech_to_first_pcm_s": 1.9281901579997793,
+          "asr_s": 0.23328852299982827,
+          "transcript": "show my orders.",
+          "reply": "No orders found."
+        },
+        {
+          "verified": true,
+          "session_start_s": 2.3734000023978297e-05,
+          "end_of_speech_to_first_pcm_s": 2.3411045160000867,
+          "asr_s": 0.9354645059997893,
+          "transcript": "show my orders.",
+          "reply": "No orders found."
+        },
+        {
+          "verified": true,
+          "session_start_s": 3.336200006742729e-05,
+          "end_of_speech_to_first_pcm_s": 2.2557622469998933,
+          "asr_s": 0.6796727179998925,
+          "transcript": "show my orders.",
+          "reply": "No orders found."
+        },
+        {
+          "verified": true,
+          "session_start_s": 1.358500003334484e-05,
+          "end_of_speech_to_first_pcm_s": 2.4201835519997985,
+          "asr_s": 1.1869014700000662,
+          "transcript": "show my orders.",
+          "reply": "No orders found."
+        }
+      ],
+      "first_pcm_p95_s": 2.404367744799856
+    }
+  ],
+  "container_idle_memory_mib": {
+    "backend": 128.6,
+    "web": 3.238,
+    "postgres": 30.13
+  },
+  "chromium_catalog_scroll": {
+    "browser_version": "149.0.7827.55",
+    "viewport": [
+      1440,
+      900
+    ],
+    "samples": [
+      {
+        "material": "refractive",
+        "frames": 70,
+        "p50_ms": 16.7,
+        "p95_ms": 16.8,
+        "intervals_over_34_ms": 1
+      },
+      {
+        "material": "frosted",
+        "frames": 70,
+        "p50_ms": 16.7,
+        "p95_ms": 33.4,
+        "intervals_over_34_ms": 1
+      }
+    ]
+  }
+}

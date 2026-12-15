@@ -57,7 +57,7 @@ export function SellerReviews({ account }: { account: string }) {
       (await api.get<Review[]>('/ratings/seller', { signal })).data,
   });
   return (
-    <section className="glass-card space-y-3 p-4">
+    <section className="surface-card space-y-3 p-4">
       <h2 className="text-lg font-semibold">Customer reviews</h2>
       {reviews.isPending && <p role="status">Loading reviews…</p>}
       {reviews.isError && <p role="alert">Reviews are unavailable.</p>}

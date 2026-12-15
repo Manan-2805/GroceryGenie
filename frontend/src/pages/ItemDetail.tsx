@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 
 import { CustomDialog } from '../components/CustomDialog';
+import { ProductImage } from '../components/ProductImage';
 import { productService, cartService, Product, api } from '../services/api';
 
 type ReviewItem = {
@@ -193,14 +194,14 @@ export const ItemDetail: React.FC = () => {
   const renderStarBreakdown = () => {
     const total = reviewsMeta.total_count || 1;
     return (
-      <div className="space-y-2 w-full max-w-xs text-xs font-semibold text-gray-500">
+      <div className="space-y-2 w-full max-w-xs text-xs font-semibold text-muted">
         {[5, 4, 3, 2, 1].map((star) => {
           const count = reviewsMeta.rating_distribution[star.toString()] ?? 0;
           const percentage = Math.round((count / total) * 100);
           return (
             <div key={star} className="flex items-center gap-3">
               <span className="w-6 text-right font-bold">{star} ★</span>
-              <div className="flex-1 h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+              <div className="flex-1 h-2 bg-accent-bg rounded-full overflow-hidden">
                 <div
                   className="h-full bg-amber-400 rounded-full"
                   style={{ width: `${percentage}%` }}
@@ -215,12 +216,12 @@ export const ItemDetail: React.FC = () => {
   };
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-400">Loading product details...</div>;
+    return <div className="p-8 text-center text-muted">Loading product details...</div>;
   }
 
   if (!product) {
     return (
-      <div className="p-8 text-center text-gray-400 space-y-4">
+      <div className="p-8 text-center text-muted space-y-4">
         <p>Product not found.</p>
         <button onClick={() => navigate('/items')} className="text-accent font-bold underline">
           Return to Catalog
@@ -234,20 +235,19 @@ export const ItemDetail: React.FC = () => {
       {/* Back button */}
       <button
         onClick={() => navigate(-1)}
-        className="flex items-center gap-2 text-sm text-gray-500 hover:text-accent transition"
+        className="flex items-center gap-2 text-sm text-muted hover:text-accent transition"
       >
         <ArrowLeft size={16} />
         <span>Back</span>
       </button>
 
       {/* Main product info split layout */}
-      <div className="flex flex-col md:flex-row gap-8 items-start glass-card p-6">
+      <div className="flex flex-col md:flex-row gap-8 items-start surface-card p-6">
         {/* Image */}
-        <div className="w-full md:w-1/2 bg-gray-50 dark:bg-gray-950/40 p-8 rounded-xl flex items-center justify-center border dark:border-gray-800">
-          <img
-            src={product.image_url ?? 'https://via.placeholder.com/250'}
-            alt={product.name}
-            className="h-64 object-contain rounded-lg"
+        <div className="w-full md:w-1/2 bg-app p-8 rounded-xl flex items-center justify-center border dark:border-gray-800">
+          <ProductImage
+            src={product.image_url}
+            className="h-64 w-full rounded-lg product-image-contain"
           />
         </div>
 
@@ -263,10 +263,8 @@ export const ItemDetail: React.FC = () => {
                 <Star size={14} className="fill-amber-400 text-amber-400" />
               </span>
             </div>
-            <h1 className="text-3xl font-semibold text-gray-800 dark:text-gray-200 mt-2">
-              {product.name}
-            </h1>
-            <p className="text-sm text-gray-500 mt-3 leading-relaxed">{product.description}</p>
+            <h1 className="text-3xl font-semibold text-heading mt-2">{product.name}</h1>
+            <p className="text-sm text-muted mt-3 leading-relaxed">{product.description}</p>
             <dl className="mt-3 grid gap-1 text-sm">
               <div>
                 <dt className="inline font-semibold">Package </dt>
@@ -318,10 +316,10 @@ export const ItemDetail: React.FC = () => {
           {/* Add to Cart Actions */}
           {product.stock > 0 && (
             <div className="flex items-center gap-4 pt-2">
-              <div className="flex items-center border dark:border-gray-800 rounded-xl overflow-hidden bg-white dark:bg-gray-950">
+              <div className="flex items-center border dark:border-gray-800 rounded-xl overflow-hidden bg-surface">
                 <button
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="px-3 py-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900 focus:outline-none font-bold"
+                  className="px-3 py-2 text-muted hover:bg-gray-100 dark:hover:bg-gray-900 focus:outline-none font-bold"
                 >
                   -
                 </button>
@@ -340,7 +338,7 @@ export const ItemDetail: React.FC = () => {
                 />
                 <button
                   onClick={() => setQuantity((q) => Math.min(product.stock, q + 1))}
-                  className="px-3 py-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-900 focus:outline-none font-bold"
+                  className="px-3 py-2 text-muted hover:bg-gray-100 dark:hover:bg-gray-900 focus:outline-none font-bold"
                 >
                   +
                 </button>
@@ -351,7 +349,7 @@ export const ItemDetail: React.FC = () => {
                   void handleAddToCart();
                 }}
                 disabled={addingToCart}
-                className="flex-1 py-3 bg-accent hover:bg-accent-hover text-white rounded-xl font-bold transition flex justify-center items-center gap-2 shadow-lg"
+                className="flex-1 py-3 bg-accent hover:bg-accent-hover text-on-accent rounded-xl font-bold transition flex justify-center items-center gap-2 shadow-lg"
               >
                 <ShoppingCart size={18} />
                 <span>{addingToCart ? 'Adding...' : 'Add to Cart'}</span>
@@ -362,13 +360,13 @@ export const ItemDetail: React.FC = () => {
       </div>
 
       {/* Scoped Product Q&A / RAG Box */}
-      <div className="glass-card p-6 space-y-4">
-        <div className="flex items-center gap-2 font-semibold text-lg text-gray-800 dark:text-gray-200 border-b pb-3 dark:border-gray-800">
+      <div className="surface-card p-6 space-y-4">
+        <div className="flex items-center gap-2 font-semibold text-lg text-heading border-b pb-3 dark:border-gray-800">
           <HelpCircle className="text-accent" />
           <span>Product Advisor Q&A</span>
         </div>
 
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-muted">
           Ask questions specifically about this product. The system will retrieve related facts and
           ingredients to respond.
         </p>
@@ -384,7 +382,7 @@ export const ItemDetail: React.FC = () => {
           <button
             type="submit"
             disabled={qaLoading}
-            className="px-5 py-2 bg-accent hover:bg-accent-hover text-white rounded-xl text-xs font-bold transition"
+            className="px-5 py-2 bg-accent hover:bg-accent-hover text-on-accent rounded-xl text-xs font-bold transition"
           >
             Ask
           </button>
@@ -392,7 +390,7 @@ export const ItemDetail: React.FC = () => {
 
         {/* Answer view */}
         {(qaLoading || (qaAnswer?.length ?? 0) > 0) && (
-          <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-950/40 text-sm space-y-2 border border-gray-100 dark:border-gray-800">
+          <div className="p-4 rounded-xl bg-app text-sm space-y-2 border border-border">
             <div className="font-semibold text-xs text-accent dark:text-accent flex items-center gap-1.5">
               <MessageCircle size={14} />
               <span>Advisor Response</span>
@@ -405,23 +403,21 @@ export const ItemDetail: React.FC = () => {
                 <span className="w-1.5 h-1.5 bg-accent rounded-full animate-bounce [animation-delay:0.4s]"></span>
               </div>
             ) : (
-              <p className="leading-relaxed text-gray-700 dark:text-gray-300 font-medium">
-                {qaAnswer}
-              </p>
+              <p className="leading-relaxed text-heading font-medium">{qaAnswer}</p>
             )}
           </div>
         )}
       </div>
 
       {/* Reviews and Star Breakdown Section */}
-      <div className="glass-card p-6 space-y-6">
-        <h3 className="font-semibold text-lg text-gray-800 dark:text-gray-200 border-b pb-3 dark:border-gray-800">
+      <div className="surface-card p-6 space-y-6">
+        <h3 className="font-semibold text-lg text-heading border-b pb-3 dark:border-gray-800">
           Customer Reviews
         </h3>
 
         <div className="flex flex-col md:flex-row gap-8 items-start">
           {/* Average Rating Summary */}
-          <div className="flex flex-col items-center justify-center p-6 border dark:border-gray-800 rounded-2xl bg-gray-50 dark:bg-gray-950/20 text-center w-full md:w-fit min-w-[200px]">
+          <div className="flex flex-col items-center justify-center p-6 border dark:border-gray-800 rounded-2xl bg-app text-center w-full md:w-fit min-w-[200px]">
             <span className="text-5xl font-semibold text-accent dark:text-accent">
               {(product.avg_rating || 0).toFixed(1)}
             </span>
@@ -438,14 +434,14 @@ export const ItemDetail: React.FC = () => {
                 />
               ))}
             </div>
-            <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mt-2">
+            <span className="text-[10px] text-muted font-bold uppercase tracking-wider mt-2">
               Based on {reviewsMeta.total_count} reviews
             </span>
           </div>
 
           {/* Star breakdown counts */}
           <div className="flex-1 w-full">
-            <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">
+            <h4 className="text-[10px] font-bold text-muted uppercase tracking-widest mb-3">
               Rating Breakdown
             </h4>
             {renderStarBreakdown()}
@@ -455,7 +451,7 @@ export const ItemDetail: React.FC = () => {
         {/* Reviews List */}
         <div className="space-y-4 pt-4 border-t dark:border-gray-800">
           <div className="flex justify-between items-center">
-            <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+            <h4 className="text-[10px] font-bold text-muted uppercase tracking-widest">
               User Comments & Reviews
             </h4>
             {!showAllReviews && reviewsMeta.total_count > 3 && (
@@ -489,9 +485,7 @@ export const ItemDetail: React.FC = () => {
               >
                 <div className="flex justify-between items-center">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-gray-800 dark:text-gray-200">
-                      {rev.user_name}
-                    </span>
+                    <span className="font-bold text-heading">{rev.user_name}</span>
                     <div className="flex gap-0.5">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Star
@@ -506,7 +500,7 @@ export const ItemDetail: React.FC = () => {
                       ))}
                     </div>
                   </div>
-                  <span className="text-[10px] text-gray-400 font-semibold">
+                  <span className="text-[10px] text-muted font-semibold">
                     {new Date(rev.created_at).toLocaleDateString()}
                   </span>
                 </div>
@@ -519,13 +513,13 @@ export const ItemDetail: React.FC = () => {
             ))}
 
             {reviews.length === 0 && (
-              <p className="text-xs text-gray-400 py-4 text-center">
+              <p className="text-xs text-muted py-4 text-center">
                 No reviews left for this product yet.
               </p>
             )}
 
             {loadingReviews && (
-              <div className="text-center py-2 text-[10px] font-semibold text-gray-400">
+              <div className="text-center py-2 text-[10px] font-semibold text-muted">
                 Loading more reviews...
               </div>
             )}

@@ -5,6 +5,7 @@ export default {
   theme: {
     extend: {
       colors: {
+        'on-accent': 'var(--on-accent)',
         surface: 'var(--surface)',
         accent: {
           DEFAULT: 'var(--accent)',
@@ -17,12 +18,7 @@ export default {
         muted: 'var(--text)',
         app: 'var(--bg)',
       },
-      fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-      },
-      boxShadow: {
-        glass: 'var(--shadow)',
-      },
+      fontFamily: { sans: ["var(--sans)"] },
     },
   },
   plugins: [],

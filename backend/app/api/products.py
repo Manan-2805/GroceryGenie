@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.catalog.products import (
     FoodFacts,
@@ -18,6 +19,7 @@ from app.catalog.products import (
     ProductUpdate,
     SearchFilters,
     create_product,
+    fuzzy_product_query,
     increase_stock,
     product_query,
     seller_product,
@@ -34,6 +36,7 @@ Page = Annotated[int, Query(ge=1, le=10000)]
 Limit = Annotated[int, Query(ge=1, le=100)]
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_IMAGE_PIXELS = 20_000_000
+_image_slots = asyncio.BoundedSemaphore(2)
 
 
 class ProductResponse(FoodFacts):
@@ -98,7 +101,7 @@ async def list_products(
     sort_dir: Literal["asc", "desc"] | None = None,
     page: Page = 1,
     limit: Limit = 20,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> ProductPaginatedResponse[ProductResponse]:
     filters = SearchFilters(
         query=search or "",
@@ -122,6 +125,8 @@ async def list_products(
         field.desc() if sort_dir == "desc" else field.asc(), Product.id
     )
     items, total, pages = await pagination(db, stmt, page, limit)
+    if not total and search and (fallback := fuzzy_product_query(filters)) is not None:
+        items, total, pages = await pagination(db, fallback, page, limit)
     return ProductPaginatedResponse(
         items=[ProductResponse.model_validate(item) for item in items],
         total=total,
@@ -190,11 +195,23 @@ async def upload_product_image(
         await file.close()
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(413, "Image is larger than 5 MB.")
-    return {"url": f"/uploads/{await asyncio.to_thread(encode_upload, data)}"}
+    try:
+        async with asyncio.timeout(1):
+            await _image_slots.acquire()
+    except TimeoutError as exc:
+        raise HTTPException(
+            503, "Image processing is busy. Try again shortly."
+        ) from exc
+    try:
+        return {"url": f"/uploads/{await run_in_threadpool(encode_upload, data)}"}
+    finally:
+        _image_slots.release()
 
 
 @router.get("/{product_id}", response_model=ProductResponse)
-async def get_product(product_id: UUID, db: AsyncSession = Depends(get_db)) -> Product:
+async def get_product(
+    product_id: UUID, db: AsyncSession = Depends(get_db, scope="function")
+) -> Product:
     product = await db.scalar(
         select(Product).where(Product.id == product_id, Product.is_active.is_(True))
     )

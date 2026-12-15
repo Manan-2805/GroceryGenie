@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { notifySessionExpired } from '../services/api';
 import type { AssistantEvent } from '../services/assistant';
 
-type Status = 'idle' | 'connecting' | 'listening' | 'transcribing' | 'thinking' | 'speaking';
+type Status =
+  'idle' | 'connecting' | 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'disconnected';
 
 type VoiceCallbacks = {
   session: (id: string) => void;
@@ -16,6 +18,11 @@ type VoiceConnection = {
   worklet: AudioWorkletNode | null;
   socket: WebSocket | null;
   sampleRate: number;
+  audioTurn: number | null;
+  turn: number;
+  interrupting: boolean;
+  muted: boolean;
+  startupTimer: number;
   acceptInput: boolean;
   playbackComplete: boolean;
   audioEnd: number;
@@ -24,12 +31,13 @@ type VoiceConnection = {
 
 type WireMessage =
   | AssistantEvent
-  | {
+  | ({
       type:
         | 'voice_error'
         | 'session_started'
         | 'audio_format'
         | 'playback_ended'
+        | 'listening'
         | 'stop_playback'
         | 'partial_transcript'
         | 'status';
@@ -37,7 +45,7 @@ type WireMessage =
       session_id?: string;
       sample_rate?: number;
       status?: Status;
-    };
+    } & { turn_id?: number });
 
 function stopAudio(connection: VoiceConnection) {
   connection.sources.forEach((source) => {
@@ -47,6 +55,7 @@ function stopAudio(connection: VoiceConnection) {
   });
   connection.sources.clear();
   connection.audioEnd = 0;
+  connection.audioTurn = null;
   connection.playbackComplete = false;
 }
 
@@ -56,19 +65,27 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
   const connectionRef = useRef<VoiceConnection | null>(null);
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState('');
+  const [muted, setMuted] = useState(false);
 
-  const endSession = useCallback(() => {
+  const disconnect = useCallback((next: Status) => {
     const connection = connectionRef.current;
     connectionRef.current = null;
     if (connection) {
       stopAudio(connection);
-      connection.worklet?.disconnect();
+      window.clearTimeout(connection.startupTimer);
+      if (connection.worklet) {
+        connection.worklet.port.onmessage = null;
+        connection.worklet.port.close();
+        connection.worklet.disconnect();
+      }
       connection.stream?.getTracks().forEach((track) => track.stop());
       connection.socket?.close();
       void connection.audio.close().catch(() => undefined);
     }
-    setStatus('idle');
+    setMuted(false);
+    setStatus(next);
   }, []);
+  const endSession = useCallback(() => disconnect('idle'), [disconnect]);
 
   useEffect(() => endSession, [endSession]);
 
@@ -84,12 +101,25 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
       setStatus('idle');
       return;
     }
+    let audio: AudioContext;
+    try {
+      audio = new AudioContext({ sampleRate: 16000 });
+    } catch {
+      setError('This browser could not initialize microphone audio.');
+      setStatus('idle');
+      return;
+    }
     const connection: VoiceConnection = {
-      audio: new AudioContext({ sampleRate: 16000 }),
+      audio,
       stream: null,
       worklet: null,
       socket: null,
       sampleRate: 16000,
+      audioTurn: null,
+      turn: 0,
+      interrupting: false,
+      muted: false,
+      startupTimer: 0,
       acceptInput: false,
       playbackComplete: false,
       audioEnd: 0,
@@ -98,7 +128,15 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
     connectionRef.current = connection;
     const current = () => connectionRef.current === connection;
     try {
-      await connection.audio.resume();
+      connection.startupTimer = window.setTimeout(() => {
+        if (!current()) return;
+        setError('Voice setup timed out. Check microphone permissions and try again.');
+        disconnect('disconnected');
+      }, 20_000);
+      const resumed = connection.audio.resume().then(
+        () => true,
+        () => false
+      );
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
       });
@@ -107,6 +145,8 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
         return;
       }
       connection.stream = stream;
+      if (!(await resumed)) throw new Error('Audio context could not start');
+      if (!current()) return;
       await connection.audio.audioWorklet.addModule('/voice-capture.js');
       if (!current()) return;
       const input = connection.audio.createMediaStreamSource(stream);
@@ -124,10 +164,14 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
         if (
           current() &&
           connection.acceptInput &&
+          !connection.muted &&
           socket.readyState === WebSocket.OPEN &&
           socket.bufferedAmount < 32768
         ) {
-          socket.send(data);
+          const packet = new Uint8Array(data.byteLength + 4);
+          new DataView(packet.buffer).setUint32(0, connection.turn, true);
+          packet.set(new Uint8Array(data), 4);
+          socket.send(packet);
         }
       };
       const resumeListening = () => {
@@ -139,20 +183,35 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
         )
           return;
         connection.playbackComplete = false;
-        socket.send(JSON.stringify({ type: 'playback_complete' }));
-        connection.acceptInput = true;
-        setStatus('listening');
+        socket.send(JSON.stringify({ type: 'playback_complete', turn_id: connection.turn }));
       };
       socket.onmessage = ({ data }: MessageEvent<unknown>) => {
         if (!current()) return;
-        if (data instanceof ArrayBuffer && data.byteLength > 0 && data.byteLength % 2 === 0) {
-          const pcm = new Int16Array(data);
+        if (data instanceof ArrayBuffer) {
+          if (
+            connection.interrupting ||
+            connection.audioTurn !== connection.turn ||
+            data.byteLength > 8196 ||
+            data.byteLength <= 4 ||
+            data.byteLength % 2 !== 0 ||
+            new DataView(data).getUint32(0, true) !== connection.turn
+          )
+            return;
+          if (connection.audioEnd - connection.audio.currentTime > 3) {
+            setError('Audio playback could not keep up. Start the voice session again.');
+            disconnect('disconnected');
+            return;
+          }
+          const pcm = new Int16Array(data, 4);
           const buffer = connection.audio.createBuffer(1, pcm.length, connection.sampleRate);
           buffer.getChannelData(0).set(Float32Array.from(pcm, (sample) => sample / 32768));
           const playback = connection.audio.createBufferSource();
           playback.buffer = buffer;
           playback.connect(connection.audio.destination);
-          const start = Math.max(connection.audio.currentTime + 0.015, connection.audioEnd);
+          const start =
+            connection.audioEnd > connection.audio.currentTime
+              ? connection.audioEnd
+              : connection.audio.currentTime + 0.035;
           connection.audioEnd = start + buffer.duration;
           connection.sources.add(playback);
           playback.onended = () => {
@@ -165,7 +224,21 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
           return;
         }
         if (typeof data !== 'string') return;
-        const frame = JSON.parse(data) as WireMessage;
+        let frame: WireMessage & { turn_id: number };
+        try {
+          frame = JSON.parse(data) as typeof frame;
+        } catch {
+          return;
+        }
+        if (
+          !Number.isSafeInteger(frame.turn_id) ||
+          frame.turn_id < connection.turn ||
+          (connection.interrupting &&
+            frame.type !== 'stop_playback' &&
+            frame.type !== 'voice_error')
+        )
+          return;
+        connection.turn = frame.turn_id;
         switch (frame.type) {
           case 'session_started':
             if (typeof frame.session_id === 'string') latest.current.session(frame.session_id);
@@ -189,6 +262,7 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
               frame.sample_rate <= 48000
             ) {
               connection.sampleRate = frame.sample_rate;
+              connection.audioTurn = frame.turn_id;
             }
             break;
           case 'playback_ended':
@@ -196,20 +270,26 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
             resumeListening();
             break;
           case 'stop_playback':
-            stopAudio(connection);
+          case 'listening':
+            window.clearTimeout(connection.startupTimer);
+            if (frame.type === 'stop_playback') {
+              stopAudio(connection);
+              connection.interrupting = false;
+            }
             connection.acceptInput = true;
             setStatus('listening');
             break;
           case 'voice_error':
+            if (frame.text?.startsWith('Your session expired.') === true) notifySessionExpired();
             setError(frame.text ?? 'Voice is unavailable. Continue in Text Mode.');
-            endSession();
+            disconnect('disconnected');
             break;
         }
       };
       socket.onclose = () => {
         if (!current()) return;
         setError('Voice ended. Start it again or continue in Text Mode.');
-        endSession();
+        disconnect('disconnected');
       };
     } catch {
       if (current()) {
@@ -219,10 +299,17 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
     }
   };
 
-  function send(frame: object) {
+  function send(frame: object, interruption = false) {
     const connection = connectionRef.current;
     if (connection?.socket?.readyState !== WebSocket.OPEN) return;
-    connection.socket.send(JSON.stringify(frame));
+    if (interruption) {
+      if (connection.interrupting) return;
+      connection.interrupting = true;
+      connection.acceptInput = false;
+      stopAudio(connection);
+    } else if (!connection.acceptInput) return;
+    connection.acceptInput = false;
+    connection.socket.send(JSON.stringify({ ...frame, turn_id: connection.turn }));
   }
 
   return {
@@ -230,7 +317,16 @@ export function useVoiceSession(callbacks: VoiceCallbacks) {
     error,
     startSession,
     endSession,
-    interrupt: () => send({ type: 'interrupt' }),
+    muted,
+    toggleMute: () => {
+      const connection = connectionRef.current;
+      if (!connection?.stream) return;
+      connection.muted = !connection.muted;
+      for (const track of connection.stream.getAudioTracks()) track.enabled = !connection.muted;
+      setMuted(connection.muted);
+    },
+    interrupt: () => send({ type: 'interrupt' }, true),
+    choose: (text: string) => send({ type: 'option_response', selected: text }),
     confirm: (id: string, approved: boolean) =>
       send({ type: 'permission_response', confirmation_id: id, approved }),
   };

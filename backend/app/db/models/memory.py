@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, Text
+from sqlalchemy import JSON, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -14,4 +14,5 @@ class PersistentFact(Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
     fact_text: Mapped[str] = mapped_column(Text)
+    shopping_filter: Mapped[dict[str, str] | None] = mapped_column(JSON)
     category: Mapped[FactCategory] = mapped_column(default=FactCategory.other)

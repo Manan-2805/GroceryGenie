@@ -2,6 +2,11 @@ import axios from 'axios';
 
 // Detect base API URL
 const BASE_URL = '/api/v1';
+export const SESSION_EXPIRED = 'grocery-session-expired';
+
+export function notifySessionExpired() {
+  window.dispatchEvent(new Event(SESSION_EXPIRED));
+}
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -23,40 +28,53 @@ const extractApiData = <T>(payload: ApiResponse<T> | T): T => {
 export const api = axios.create({
   baseURL: BASE_URL,
   withCredentials: true,
+  timeout: 12_000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-api.interceptors.response.use((response) => {
-  const convertNumericFields = (value: unknown): unknown => {
-    if (value === null || value === undefined) return value;
-    if (Array.isArray(value)) {
-      return value.map((item) => convertNumericFields(item));
-    }
-    if (typeof value === 'object') {
-      const record = value as UnknownRecord;
-      const converted: UnknownRecord = {};
-      for (const [key, item] of Object.entries(record)) {
-        if (
-          ['price', 'total', 'avg_rating', 'price_at_purchase'].includes(key) &&
-          item !== null &&
-          item !== undefined
-        ) {
-          const numericValue = typeof item === 'number' ? item : Number(item);
-          converted[key] = Number.isFinite(numericValue) ? numericValue : item;
-        } else {
-          converted[key] = convertNumericFields(item);
-        }
+api.interceptors.response.use(
+  (response) => {
+    const convertNumericFields = (value: unknown): unknown => {
+      if (value === null || value === undefined) return value;
+      if (Array.isArray(value)) {
+        return value.map((item) => convertNumericFields(item));
       }
-      return converted;
-    }
-    return value;
-  };
+      if (typeof value === 'object') {
+        const record = value as UnknownRecord;
+        const converted: UnknownRecord = {};
+        for (const [key, item] of Object.entries(record)) {
+          if (
+            ['price', 'total', 'avg_rating', 'price_at_purchase'].includes(key) &&
+            item !== null &&
+            item !== undefined
+          ) {
+            const numericValue = typeof item === 'number' ? item : Number(item);
+            converted[key] = Number.isFinite(numericValue) ? numericValue : item;
+          } else {
+            converted[key] = convertNumericFields(item);
+          }
+        }
+        return converted;
+      }
+      return value;
+    };
 
-  response.data = convertNumericFields(response.data);
-  return response;
-});
+    response.data = convertNumericFields(response.data);
+    return response;
+  },
+  (error: unknown) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      error.config?.url !== '/auth/me'
+    ) {
+      notifySessionExpired();
+    }
+    return Promise.reject(error);
+  }
+);
 
 export type UserProfile = {
   id: string;
@@ -326,6 +344,16 @@ export type CheckoutQuote = {
   }[];
 };
 export const orderService = {
+  reorder: async (id: string, key: string): Promise<{ added: number; unavailable: number }> => {
+    const result = await api.post<{ added: number; unavailable: number }>(
+      `/orders/${id}/reorder`,
+      null,
+      {
+        headers: { 'Idempotency-Key': key },
+      }
+    );
+    return result.data;
+  },
   quote: async (
     payload: { address_id: string } | { delivery_address: Record<string, string> }
   ): Promise<CheckoutQuote> => {

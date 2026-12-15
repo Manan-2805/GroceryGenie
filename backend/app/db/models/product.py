@@ -9,6 +9,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    literal_column,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -18,10 +19,20 @@ from app.db.base import Base
 SEARCH_DOCUMENT = "to_tsvector('simple'::regconfig, (((((name::text || ' '::text) || brand::text) || ' '::text) || category::text) || ' '::text) || description)"
 
 
+TRIGRAM_DOCUMENT = "lower((brand::text || ' '::text) || name::text)"
+
+
 class Product(Base):
     __tablename__ = "products"
     __table_args__ = (
         Index("ix_products_search", text(SEARCH_DOCUMENT), postgresql_using="gin"),
+        Index(
+            "ix_products_name_brand_trgm",
+            literal_column(TRIGRAM_DOCUMENT).label("brand_name"),
+            postgresql_using="gist",
+            postgresql_ops={"brand_name": "gist_trgm_ops"},
+            postgresql_where=text("is_active IS true"),
+        ),
         Index("ix_products_category_is_active", "category", "is_active"),
         CheckConstraint("price >= 0 AND cost_price >= 0", name="nonnegative_price"),
         CheckConstraint("stock >= 0", name="nonnegative_stock"),
