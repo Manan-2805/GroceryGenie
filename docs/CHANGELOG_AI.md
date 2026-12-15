@@ -62,3 +62,7 @@
 ## 2026-12-14 · Final release qualification
 
 Documented a credential-free catalog and owner-operated simulated checkout, seller and assistant walkthrough. The PR image job upgrades the previous seeded catalog and checks its row count and trigram index. Image scans use a local image archive. Only the trusted main publication job receives package write permission; it publishes the verified archive and records both digests.
+
+## 2026-12-15 · GroceryGenie runtime build
+
+Updated the pinned nginx revision in `frontend/Dockerfile.prod` to the available Alpine 3.24 release and documented the approved package change. This restores the existing container build and leaves the application and scan gates intact.

@@ -80,3 +80,7 @@ The lockfile refresh applies compatible npm advisory fixes. Node 22.23.5 satisfi
 ## Assistant upgrade verification · 2026-12-09
 
 - With approval, upgraded Alembic’s transitive Mako from `1.3.12` to `1.4.2` to address `PYSEC-2026-4243`, which affects template lookup on Windows. The lockfile uses the exact PyPI release URLs and SHA-256 hashes. Every other locked package entry is unchanged. [OSV advisory](https://osv.dev/vulnerability/PYSEC-2026-4243) · [Mako release files](https://pypi.org/project/Mako/1.4.2/#files)
+
+## 2026-12-15 · Alpine runtime availability
+
+Updated nginx from `1.30.8-r2` to `1.30.9-r0` with owner approval. The Alpine 3.24 package index no longer satisfies the prior exact pin, as reported by the candidate image build. The runtime and its image scan still gate publication. [Alpine package](https://pkgs.alpinelinux.org/package/v3.24/main/x86_64/nginx)
